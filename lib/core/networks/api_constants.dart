@@ -4,11 +4,15 @@ class ApiConstants {
   ApiConstants._();
 
   // Base URL of the application backend API.
-  static const String baseUrl = 'http://127.0.0.1:8000/api/v1';  // https://tipidmeal-backend-1.onrender.com/api/v1 http://127.0.0.1:8000/api/v1
+  static const String baseUrl = 'https://nutripid-backend.onrender.com/api/v1';  // https://nutripid-backend.onrender.com/api/v1 http://127.0.0.1:8000/api/v1
 
   // Profile endpoints.
   static const String profiles = '/profiles';
   static const String profileMe = '/profiles/me';
+  static const String allergenOptions = '/ingredients/allergen-options';
+  static const String allergySearch = '/ingredients/allergy-search';
+  static const String dislikeOptions = '/ingredients/dislike-options';
+  static const String dislikeSearch = '/ingredients/dislike-search';
 
   // Pantry endpoint.
   static const String pantry = '/pantry';

@@ -6,6 +6,7 @@ import 'package:meal_recommendation_app/app/colors.dart';
 import 'package:meal_recommendation_app/core/constants/profile_options.dart';
 import 'package:meal_recommendation_app/core/extensions/context_extension.dart';
 import 'package:meal_recommendation_app/features/profile/data/models/profile_model.dart';
+import 'package:meal_recommendation_app/features/profile/presentation/widgets/allergy_picker.dart';
 
 class ProfileFormData {
   final String firstName;
@@ -235,35 +236,6 @@ class _ProfileFormState extends State<ProfileForm> {
     );
   }
 
-  Widget _filterChipRow({
-    required List<String> options,
-    required Set<String> selected,
-    required ValueChanged<String> onToggle,
-  }) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: options.map((option) {
-        final isSelected = selected.contains(option);
-        return FilterChip(
-          label: Text(option),
-          selected: isSelected,
-          onSelected: (_) => onToggle(option),
-          selectedColor: AppColors.olive.withValues(alpha: 0.85),
-          labelStyle: TextStyle(
-            color: isSelected ? Colors.white : null,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-          ),
-          shape: StadiumBorder(
-            side: BorderSide(
-              color: isSelected ? AppColors.olive : Colors.transparent,
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
   void _submit() {
     FocusScope.of(context).unfocus();
 
@@ -482,32 +454,22 @@ class _ProfileFormState extends State<ProfileForm> {
 
         Text('Food Allergies', style: theme.textTheme.labelLarge),
         const SizedBox(height: 8),
-        _filterChipRow(
-          options: ProfileOptions.foodAllergies,
+        AllergyPicker(
           selected: _selectedAllergies,
-          onToggle: (value) {
-            setState(() {
-              _selectedAllergies.contains(value)
-                  ? _selectedAllergies.remove(value)
-                  : _selectedAllergies.add(value);
-            });
-          },
+          onChanged: (value) => setState(() => _selectedAllergies = value),
+          inputDecoration: _fieldDecoration('Add another allergy'),
         ),
 
         const SizedBox(height: 16),
 
         Text('Disliked Ingredients', style: theme.textTheme.labelLarge),
         const SizedBox(height: 8),
-        _filterChipRow(
-          options: ProfileOptions.dislikedIngredients,
+        AllergyPicker(
+          forDislikes: true,
           selected: _selectedDislikedIngredients,
-          onToggle: (value) {
-            setState(() {
-              _selectedDislikedIngredients.contains(value)
-                  ? _selectedDislikedIngredients.remove(value)
-                  : _selectedDislikedIngredients.add(value);
-            });
-          },
+          onChanged: (value) =>
+              setState(() => _selectedDislikedIngredients = value),
+          inputDecoration: _fieldDecoration('Add another disliked ingredient'),
         ),
 
         const SizedBox(height: 28),
