@@ -19,6 +19,13 @@ class MealPlanEntryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    // The meal's cost is stored for one serving; entry.estimatedCost
+    // already scales it by the servings planned for this entry.
+    final cost = formatPeso(entry.estimatedCost);
+    final subtitle = entry.servings == 1
+        ? cost
+        : '${entry.servings} servings · $cost';
+
     return Card(
       margin: EdgeInsets.zero,
       child: ListTile(
@@ -49,9 +56,10 @@ class MealPlanEntryCard extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         
-        // Displays the meal's estimated cost in Philippine pesos.
+        // Displays the servings (when more than one) and the estimated
+        // cost for those servings in Philippine pesos.
         subtitle: Text(
-          formatPeso(entry.meal.estimatedCost),
+          subtitle,
           style: theme.textTheme.bodySmall,
         ),
         

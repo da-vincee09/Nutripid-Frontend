@@ -5,11 +5,13 @@ class MealPlanEntryCreateRequest {
   final String mealId;
   final DateTime plannedDate;
   final String? mealSlot;
+  final int servings;
 
   const MealPlanEntryCreateRequest({
     required this.mealId,
     required this.plannedDate,
     this.mealSlot,
+    this.servings = 1,
   });
 
   // Converts the creation request into JSON format for the API.
@@ -18,6 +20,7 @@ class MealPlanEntryCreateRequest {
       'meal_id': mealId,
       'planned_date': formatDate(plannedDate),
       'meal_slot': mealSlot,
+      'servings': servings,
     };
   }
 }
@@ -26,10 +29,12 @@ class MealPlanEntryCreateRequest {
 class MealPlanEntryUpdateRequest {
   final DateTime? plannedDate;
   final String? mealSlot;
+  final int? servings;
 
   const MealPlanEntryUpdateRequest({
     this.plannedDate,
     this.mealSlot,
+    this.servings,
   });
 
   // Converts the update request into JSON format.
@@ -37,6 +42,7 @@ class MealPlanEntryUpdateRequest {
     return {
       if (plannedDate != null) 'planned_date': formatDate(plannedDate!),
       'meal_slot': mealSlot,
+      if (servings != null) 'servings': servings,
     };
   }
 }

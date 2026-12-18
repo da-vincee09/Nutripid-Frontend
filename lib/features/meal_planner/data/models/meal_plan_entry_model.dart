@@ -63,6 +63,7 @@ class MealPlanEntryModel {
   final MealPlanMealSummaryModel meal;
   final DateTime plannedDate;
   final String? mealSlot;
+  final int servings;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -71,9 +72,14 @@ class MealPlanEntryModel {
     required this.meal,
     required this.plannedDate,
     this.mealSlot,
+    this.servings = 1,
     required this.createdAt,
     required this.updatedAt,
   });
+
+  // The meal's cost is stored for one serving, so scale it by the
+  // servings planned for this entry.
+  double get estimatedCost => meal.estimatedCost * servings;
 
   // Converts meal plan entry JSON data into a Dart model.
   factory MealPlanEntryModel.fromJson(Map<String, dynamic> json) {
@@ -84,6 +90,7 @@ class MealPlanEntryModel {
       ),
       plannedDate: DateTime.parse(json['planned_date'] as String),
       mealSlot: json['meal_slot'] as String?,
+      servings: (json['servings'] as num?)?.toInt() ?? 1,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
@@ -96,6 +103,7 @@ class MealPlanEntryModel {
       'meal': meal.toJson(),
       'planned_date': formatDate(plannedDate),
       'meal_slot': mealSlot,
+      'servings': servings,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -104,7 +112,7 @@ class MealPlanEntryModel {
   @override
   String toString() =>
       'MealPlanEntryModel(id: $id, meal: ${meal.name}, '
-      'plannedDate: $plannedDate, mealSlot: $mealSlot)';
+      'plannedDate: $plannedDate, mealSlot: $mealSlot, servings: $servings)';
 
   // Compares meal plan entries based on all their field values.
   @override
@@ -115,14 +123,22 @@ class MealPlanEntryModel {
         other.meal == meal &&
         other.plannedDate == plannedDate &&
         other.mealSlot == mealSlot &&
+        other.servings == servings &&
         other.createdAt == createdAt &&
         other.updatedAt == updatedAt;
   }
 
   // Generates a hash code using the same fields used in equality comparison.
   @override
-  int get hashCode =>
-      Object.hash(id, meal, plannedDate, mealSlot, createdAt, updatedAt);
+  int get hashCode => Object.hash(
+        id,
+        meal,
+        plannedDate,
+        mealSlot,
+        servings,
+        createdAt,
+        updatedAt,
+      );
 }
 
 // Represents the complete weekly meal plan and its scheduled entries.
@@ -174,4 +190,3 @@ class WeeklyPlanModel {
     return map;
   }
 }
-

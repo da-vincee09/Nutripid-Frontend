@@ -34,13 +34,22 @@ class MealIngredientModel {
     throw FormatException('Unexpected quantity type: ${value.runtimeType}');
   }
 
-  // Removes unnecessary decimal zeros when displaying quantities.
-  String get displayQuantity {
-    if (quantity == quantity.roundToDouble()) {
-      return quantity.toInt().toString();
+  // Rounds to 2 decimals (so scaling never shows 0.30000000000000004)
+  // and removes unnecessary decimal zeros.
+  static String _formatQuantity(double value) {
+    final rounded = double.parse(value.toStringAsFixed(2));
+    if (rounded == rounded.roundToDouble()) {
+      return rounded.toInt().toString();
     }
-    return quantity.toString();
+    return rounded.toString();
   }
+
+  // Quantity for one serving, ready to display.
+  String get displayQuantity => _formatQuantity(quantity);
+
+  // Quantity scaled for a number of servings. Meal quantities are stored
+  // for one serving, so this is a simple multiplication.
+  String displayQuantityFor(int servings) => _formatQuantity(quantity * servings);
 
   // Converts ingredient names into readable text for the UI.
   // Example: "cooked_rice" becomes "Cooked Rice".
@@ -161,6 +170,13 @@ class MealModel {
     required this.ingredients,
     required this.instructions,
   });
+
+  // Estimated cost and calories are stored for ONE serving. These helpers
+  // scale them for the number of servings a user picks.
+  double estimatedCostFor(int servingCount) => estimatedCost * servingCount;
+
+  int? caloriesFor(int servingCount) =>
+      calories == null ? null : calories! * servingCount;
 
   // Converts the complete meal JSON response into a MealModel object.
   factory MealModel.fromJson(Map<String, dynamic> json) {

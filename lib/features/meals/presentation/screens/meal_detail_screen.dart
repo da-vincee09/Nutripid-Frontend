@@ -10,7 +10,7 @@ import 'package:meal_recommendation_app/features/favorites/presentation/widgets/
 import 'package:meal_recommendation_app/features/nutrition/data/models/nutrition_adequacy_model.dart';
 import 'package:go_router/go_router.dart';
 
-class MealDetailScreen extends ConsumerWidget {
+class MealDetailScreen extends ConsumerStatefulWidget {
   final String mealId;
 
   const MealDetailScreen({
@@ -19,7 +19,18 @@ class MealDetailScreen extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MealDetailScreen> createState() => _MealDetailScreenState();
+}
+
+class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
+  static const _maxServings = 20;
+
+  // Meal amounts, calories and cost are stored for ONE serving.
+  int _servings = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final mealId = widget.mealId;
     final mealAsync = ref.watch(mealDetailProvider(mealId));
     final theme = Theme.of(context);
 
@@ -42,7 +53,7 @@ class MealDetailScreen extends ConsumerWidget {
             physics: const BouncingScrollPhysics(),
             slivers: [
               // ================= HERO APP BAR =================
-                            SliverAppBar(
+              SliverAppBar(
                 expandedHeight: 300,
                 pinned: true,
                 stretch: true,
@@ -140,14 +151,42 @@ class MealDetailScreen extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                    
+                            // Servings picker
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.people_outline_rounded,
+                                  size: 20,
+                                  color: AppColors.burntOrange,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Servings',
+                                    style:
+                                        theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                _ServingsStepper(
+                                  value: _servings,
+                                  max: _maxServings,
+                                  onChanged: (value) =>
+                                      setState(() => _servings = value),
+                                ),
+                              ],
+                            ),
+
                             const SizedBox(height: 14),
                             Wrap(
                               spacing: 10,
                               runSpacing: 10,
                               children: [
                                 _PricePill(
-                                  price: formatPeso(meal.estimatedCost),
+                                  price: formatPeso(
+                                    meal.estimatedCostFor(_servings),
+                                  ),
                                 ),
                                 _InfoChip(
                                   icon: Icons.timer_outlined,
@@ -157,17 +196,28 @@ class MealDetailScreen extends ConsumerWidget {
                                   icon: Icons.bar_chart_rounded,
                                   label: meal.difficulty,
                                 ),
-                                _InfoChip(
-                                  icon: Icons.people_outline_rounded,
-                                  label: '${meal.servings} servings',
-                                ),
                                 if (meal.calories != null)
                                   _InfoChip(
                                     icon: Icons.local_fire_department_outlined,
-                                    label: '${meal.calories} kcal',
+                                    label: _servings == 1
+                                        ? '${meal.calories} kcal'
+                                        : '${meal.caloriesFor(_servings)} kcal '
+                                            'total (${meal.calories} each)',
                                   ),
                               ],
                             ),
+
+                            if (_servings > 1) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                'Ingredients, calories and cost are scaled '
+                                'for $_servings servings. Cost is an estimate.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: AppColors.lightSecondaryText,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -218,7 +268,8 @@ class MealDetailScreen extends ConsumerWidget {
                               return Column(
                                 children: [
                                   _IngredientTile(
-                                    quantity: ingredient.displayQuantity,
+                                    quantity: ingredient
+                                        .displayQuantityFor(_servings),
                                     unit: ingredient.unit,
                                     ingredient: ingredient.displayName,
                                     isOptional: ingredient.isOptional,
@@ -244,6 +295,7 @@ class MealDetailScreen extends ConsumerWidget {
                       _SectionHeader(
                         icon: Icons.eco_outlined,
                         title: 'Nutrition',
+                        trailing: 'Per serving',
                       ),
 
                       const SizedBox(height: 10),
@@ -288,6 +340,63 @@ class MealDetailScreen extends ConsumerWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+// ============================================================
+// SERVINGS STEPPER
+// ============================================================
+
+class _ServingsStepper extends StatelessWidget {
+  final int value;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  const _ServingsStepper({
+    required this.value,
+    required this.max,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.burntOrange.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Fewer servings',
+            onPressed: value > 1 ? () => onChanged(value - 1) : null,
+            icon: const Icon(Icons.remove_rounded),
+            color: AppColors.burntOrange,
+            visualDensity: VisualDensity.compact,
+          ),
+          SizedBox(
+            width: 32,
+            child: Text(
+              '$value',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'More servings',
+            onPressed: value < max ? () => onChanged(value + 1) : null,
+            icon: const Icon(Icons.add_rounded),
+            color: AppColors.burntOrange,
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
       ),
     );
   }

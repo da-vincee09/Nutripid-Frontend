@@ -33,8 +33,10 @@ class _AddEditMealPlanEntryScreenState
   String? _selectedSlot;
   String? _selectedMealId;
   String _mealSearchQuery = '';
+  int _servings = 1;
   bool _isSaving = false;
 
+  static const _maxServings = 20;
   static const _slots = ['breakfast', 'lunch', 'dinner'];
   static const _slotLabels = {
     'breakfast': 'Breakfast',
@@ -50,6 +52,7 @@ class _AddEditMealPlanEntryScreenState
     _selectedDate = entry?.plannedDate ?? widget.initialDate ?? DateTime.now();
     _selectedSlot = entry?.mealSlot?.toLowerCase();
     _selectedMealId = entry?.meal.id;
+    _servings = entry?.servings ?? 1;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(mealControllerProvider.notifier).loadMeals();
@@ -101,6 +104,7 @@ class _AddEditMealPlanEntryScreenState
           MealPlanEntryUpdateRequest(
             plannedDate: _selectedDate,
             mealSlot: _selectedSlot,
+            servings: _servings,
           ),
         );
       } else {
@@ -109,6 +113,7 @@ class _AddEditMealPlanEntryScreenState
             mealId: _selectedMealId!,
             plannedDate: _selectedDate,
             mealSlot: _selectedSlot,
+            servings: _servings,
           ),
         );
       }
@@ -218,6 +223,42 @@ class _AddEditMealPlanEntryScreenState
                   }).toList(),
                 ),
                 const SizedBox(height: 16),
+                Text('Servings', style: theme.textTheme.labelLarge),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    IconButton.outlined(
+                      tooltip: 'Fewer servings',
+                      onPressed: _servings > 1
+                          ? () => setState(() => _servings--)
+                          : null,
+                      icon: const Icon(Icons.remove),
+                    ),
+                    SizedBox(
+                      width: 56,
+                      child: Text(
+                        '$_servings',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton.outlined(
+                      tooltip: 'More servings',
+                      onPressed: _servings < _maxServings
+                          ? () => setState(() => _servings++)
+                          : null,
+                      icon: const Icon(Icons.add),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      _servings == 1 ? 'serving' : 'servings',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
                 Text('Meal', style: theme.textTheme.labelLarge),
                 const SizedBox(height: 8),
                 TextField(
@@ -254,6 +295,7 @@ class _AddEditMealPlanEntryScreenState
                     final isSelected = _selectedMealId == meal.id;
                     return _MealPickerTile(
                       meal: meal,
+                      servings: _servings,
                       isSelected: isSelected,
                       onTap: () => setState(() => _selectedMealId = meal.id),
                     );
@@ -285,11 +327,13 @@ class _AddEditMealPlanEntryScreenState
 
 class _MealPickerTile extends StatelessWidget {
   final MealModel meal;
+  final int servings;
   final bool isSelected;
   final VoidCallback onTap;
 
   const _MealPickerTile({
     required this.meal,
+    required this.servings,
     required this.isSelected,
     required this.onTap,
   });
@@ -297,6 +341,10 @@ class _MealPickerTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
+    // The meal's cost is stored for one serving.
+    final cost = formatPeso(meal.estimatedCostFor(servings));
+    final costLabel = servings == 1 ? cost : '$cost for $servings servings';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -317,7 +365,7 @@ class _MealPickerTile extends StatelessWidget {
               : const Icon(Icons.restaurant),
         ),
         title: Text(meal.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(formatPeso(meal.estimatedCost)),
+        subtitle: Text(costLabel),
         trailing: isSelected
             ? Icon(Icons.check_circle, color: theme.colorScheme.primary)
             : null,
