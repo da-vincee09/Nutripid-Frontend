@@ -20,6 +20,8 @@ import 'package:meal_recommendation_app/features/meal_planner/presentation/scree
 import 'package:meal_recommendation_app/features/settings/presentation/screens/settings_screen.dart';
 import 'package:meal_recommendation_app/features/weekly_plan/presentation/screens/weekly_plan_draft_screen.dart';
 import 'package:meal_recommendation_app/features/savings/presentation/screens/savings_screen.dart';
+import 'package:meal_recommendation_app/features/recipe_suggestions/presentation/screens/suggest_recipe_screen.dart';
+import 'package:meal_recommendation_app/features/recipe_suggestions/presentation/screens/my_suggestions_screen.dart';
 import 'routes.dart';
 
 // Central configuration for all application navigation.
@@ -142,6 +144,18 @@ final appRouter = GoRouter(
       path: AppRoutes.savings,
       name: 'savings',
       builder: (context, state) => const SavingsScreen(),
+    ),
+
+    GoRoute(
+      path: AppRoutes.suggestRecipe,
+      name: 'suggestRecipe',
+      builder: (context, state) => const SuggestRecipeScreen(),
+    ),
+    
+    GoRoute(
+      path: AppRoutes.mySuggestions,
+      name: 'mySuggestions',
+      builder: (context, state) => const MySuggestionsScreen(),
     ),
 
     // Defines the five bottom navigation branches and their shared layout.

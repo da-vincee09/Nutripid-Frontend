@@ -10,6 +10,7 @@ import 'package:meal_recommendation_app/features/weekly_plan/presentation/widget
 import 'package:meal_recommendation_app/features/weekly_plan/presentation/widgets/weekly_plan_loading_state.dart';
 import 'package:meal_recommendation_app/features/weekly_plan/presentation/widgets/weekly_plan_slot_card.dart';
 import 'package:meal_recommendation_app/features/weekly_plan/presentation/widgets/weekly_plan_summary_card.dart';
+import 'package:meal_recommendation_app/core/errors/error_message.dart';
 
 class WeeklyPlanDraftScreen extends ConsumerStatefulWidget {
   // Monday of the week shown in the meal planner.
@@ -150,7 +151,7 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
               loading: () => const WeeklyPlanLoadingState(),
               error: (error, _) => _Message(
                 icon: Icons.error_outline,
-                text: error.toString(),
+                text: friendlyErrorMessage(error),
                 onRetry: _generate,
               ),
               data: (draft) {

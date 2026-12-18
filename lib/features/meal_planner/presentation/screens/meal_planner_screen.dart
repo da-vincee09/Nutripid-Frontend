@@ -7,6 +7,8 @@ import 'package:meal_recommendation_app/features/meal_planner/data/models/meal_p
 import 'package:meal_recommendation_app/features/meal_planner/presentation/providers/meal_planner_provider.dart';
 import 'package:meal_recommendation_app/features/meal_planner/presentation/widgets/day_stab_strip.dart';
 import 'package:meal_recommendation_app/features/meal_planner/presentation/widgets/meal_plan_entry_card.dart';
+import 'package:meal_recommendation_app/core/errors/error_message.dart';
+
 
 class MealPlannerScreen extends ConsumerStatefulWidget {
   const MealPlannerScreen({super.key});
@@ -208,7 +210,7 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
             child: state.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => _ErrorState(
-                message: error.toString(),
+                message: friendlyErrorMessage(error),
                 onRetry: _loadWeek,
               ),
               data: (plan) {

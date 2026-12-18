@@ -7,7 +7,7 @@ import 'package:meal_recommendation_app/app/routes.dart';
 import 'package:meal_recommendation_app/core/extensions/context_extension.dart';
 import 'package:meal_recommendation_app/features/authentication/presentation/providers/auth_provider.dart';
 import 'package:meal_recommendation_app/features/profile/presentation/providers/profile_provider.dart';
-
+import 'package:meal_recommendation_app/core/errors/error_message.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -98,7 +98,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         next.whenOrNull(
           error: (error, stackTrace) {
             context.showSnackBar(
-              error.toString(),
+              friendlyErrorMessage(error),
               isError: true,
             );
           },

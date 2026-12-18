@@ -174,7 +174,6 @@ class RecommendationModel {
   final double coverage;
   final double budgetScore;
   final double skillScore;
-  final double allergyScore;
   final double dislikedScore;
   final double hybridScore;
   final MealAdaptationModel adaptation;
@@ -186,7 +185,6 @@ class RecommendationModel {
     required this.coverage,
     required this.budgetScore,
     required this.skillScore,
-    required this.allergyScore,
     required this.dislikedScore,
     required this.hybridScore,
     required this.adaptation,
@@ -200,7 +198,6 @@ class RecommendationModel {
       coverage: _parseDouble(json['coverage']),
       budgetScore: _parseDouble(json['budget_score']),
       skillScore: _parseDouble(json['skill_score']),
-      allergyScore: _parseDouble(json['allergy_score']),
       dislikedScore: _parseDouble(json['disliked_score']),
       hybridScore: _parseDouble(json['hybrid_score']),
       adaptation:
@@ -239,7 +236,6 @@ class RecommendationModel {
         other.coverage == coverage &&
         other.budgetScore == budgetScore &&
         other.skillScore == skillScore &&
-        other.allergyScore == allergyScore &&
         other.dislikedScore == dislikedScore &&
         other.hybridScore == hybridScore &&
         other.adaptation == adaptation &&
@@ -253,7 +249,6 @@ class RecommendationModel {
         coverage,
         budgetScore,
         skillScore,
-        allergyScore,
         dislikedScore,
         hybridScore,
         adaptation,

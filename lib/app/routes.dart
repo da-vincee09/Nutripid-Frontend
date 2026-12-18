@@ -20,4 +20,6 @@ abstract final class AppRoutes {
   static String mealDetail(String id) => '/meal-detail/$id';
   static const settings = '/settings';
   static const savings = '/meal-planner/savings';
+  static const suggestRecipe = '/suggest-recipe';
+  static const mySuggestions = '/my-suggestions';
 }

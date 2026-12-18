@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meal_recommendation_app/app/colors.dart';
 import 'package:meal_recommendation_app/core/extensions/context_extension.dart';
 import 'package:meal_recommendation_app/features/authentication/presentation/providers/auth_provider.dart';
+import 'package:meal_recommendation_app/core/errors/error_message.dart';
 
 class ResetPasswordScreen extends ConsumerStatefulWidget {
   const ResetPasswordScreen({super.key});
@@ -51,7 +52,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       (previous, next) {
         next.whenOrNull(
           error: (error, stackTrace) {
-            context.showSnackBar(error.toString(), isError: true);
+            context.showSnackBar(friendlyErrorMessage(error), isError: true);
           },
           data: (_) {
             if (previous?.isLoading ?? false) {

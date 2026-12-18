@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:meal_recommendation_app/features/favorites/presentation/providers/favorites_provider.dart';
 import 'package:meal_recommendation_app/features/meals/presentation/providers/meal_provider.dart';
 import 'package:meal_recommendation_app/features/meals/presentation/widgets/meal_card.dart';
+import 'package:meal_recommendation_app/core/errors/error_message.dart';
 
 class MealsScreen extends ConsumerStatefulWidget {
   const MealsScreen({super.key});
@@ -51,7 +52,7 @@ class _MealsScreenState extends ConsumerState<MealsScreen> {
             child: state.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => _ErrorState(
-                message: error.toString(),
+                message: friendlyErrorMessage(error),
                 onRetry: () =>
                     ref.read(mealControllerProvider.notifier).loadMeals(),
               ),

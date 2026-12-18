@@ -6,6 +6,7 @@ import 'package:meal_recommendation_app/features/savings/data/models/savings_sum
 import 'package:meal_recommendation_app/features/savings/presentation/providers/savings_provider.dart';
 import 'package:meal_recommendation_app/features/savings/presentation/widgets/savings_daily_list.dart';
 import 'package:meal_recommendation_app/features/savings/presentation/widgets/savings_verdict_card.dart';
+import 'package:meal_recommendation_app/core/errors/error_message.dart';
 
 class SavingsScreen extends ConsumerStatefulWidget {
   const SavingsScreen({super.key});
@@ -67,7 +68,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
               ),
               error: (error, _) => _Message(
                 icon: Icons.error_outline,
-                text: error.toString(),
+                text: friendlyErrorMessage(error),
                 onRetry: _load,
               ),
               data: (summary) {

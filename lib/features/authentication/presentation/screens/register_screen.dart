@@ -9,6 +9,8 @@ import 'package:meal_recommendation_app/core/utils/password_validator.dart';
 import 'package:meal_recommendation_app/core/widgets/password_requirements.dart';
 import 'package:meal_recommendation_app/features/authentication/presentation/providers/auth_provider.dart';
 import 'package:meal_recommendation_app/features/profile/presentation/providers/profile_provider.dart';
+import 'package:meal_recommendation_app/core/errors/error_message.dart';
+
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -160,7 +162,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       (previous, next) {
         next.whenOrNull(
           error: (error, stackTrace) {
-            context.showSnackBar(error.toString(), isError: true);
+            context.showSnackBar(friendlyErrorMessage(error), isError: true);
           },
           data: (_) {
             if (previous?.isLoading ?? false) {

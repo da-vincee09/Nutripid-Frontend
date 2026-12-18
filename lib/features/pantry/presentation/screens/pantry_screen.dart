@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meal_recommendation_app/app/colors.dart';
 import 'package:meal_recommendation_app/core/extensions/context_extension.dart';
 import 'package:meal_recommendation_app/core/utils/ingredient_display.dart';
-
+import 'package:meal_recommendation_app/core/errors/error_message.dart';
 import 'package:meal_recommendation_app/features/pantry/data/models/pantry_item_create_request.dart';
 import 'package:meal_recommendation_app/features/pantry/data/models/pantry_item_model.dart';
 import 'package:meal_recommendation_app/features/pantry/data/models/pantry_item_update_request.dart';
@@ -140,7 +140,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
           child: CircularProgressIndicator(color: AppColors.burntOrange),
         ),
         error: (error, _) => _ErrorState(
-          message: error.toString(),
+          message: friendlyErrorMessage(error),
           onRetry: () => ref.read(pantryControllerProvider.notifier).loadItems(),
         ),
         data: (items) {

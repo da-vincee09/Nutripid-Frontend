@@ -73,6 +73,44 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 24),
+          _SectionLabel('Community'),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.lightbulb_outline),
+                  title: const Text('Suggest a Recipe'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(AppRoutes.suggestRecipe),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.history),
+                  title: const Text('My Suggestions'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(AppRoutes.mySuggestions),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.info_outline),
+                  title: const Text('About Nutripid'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showAboutDialog(
+                    context: context,
+                    applicationName: 'Nutripid',
+                    children: const [
+                      Text(
+                        'A budget-friendly meal recommendation app for students. '
+                        'Questions or recipe ideas? Email nutripid.org@gmail.com.',
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
           _SectionLabel('Account'),
           const SizedBox(height: 8),
           Card(

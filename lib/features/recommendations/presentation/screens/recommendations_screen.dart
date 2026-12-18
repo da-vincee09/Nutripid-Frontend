@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:meal_recommendation_app/app/colors.dart';
 import 'package:meal_recommendation_app/features/recommendations/presentation/providers/recommendation_provider.dart';
 import 'package:meal_recommendation_app/features/recommendations/presentation/widgets/recommendation_card.dart';
+import 'package:meal_recommendation_app/core/errors/error_message.dart';
 
 class RecommendationsScreen extends ConsumerStatefulWidget {
   const RecommendationsScreen({super.key});
@@ -39,7 +40,7 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
           state.when(
             loading: () => const _LoadingState(),
             error: (error, _) => _ErrorState(
-              message: error.toString(),
+              message: friendlyErrorMessage(error),
               onRetry: () => ref
                   .read(recommendationControllerProvider.notifier)
                   .loadRecommendations(),

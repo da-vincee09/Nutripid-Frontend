@@ -9,6 +9,8 @@ import 'package:meal_recommendation_app/features/meals/presentation/providers/me
 import 'package:meal_recommendation_app/features/favorites/presentation/widgets/favorite_button.dart';
 import 'package:meal_recommendation_app/features/nutrition/data/models/nutrition_adequacy_model.dart';
 import 'package:go_router/go_router.dart';
+import 'package:meal_recommendation_app/core/errors/error_message.dart';
+
 
 class MealDetailScreen extends ConsumerStatefulWidget {
   final String mealId;
@@ -44,7 +46,7 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
         ),
 
         error: (error, stackTrace) => _ErrorState(
-          message: error.toString(),
+          message: friendlyErrorMessage(error),
           onRetry: () => ref.invalidate(mealDetailProvider(mealId)),
         ),
 
@@ -192,10 +194,6 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
                                   icon: Icons.timer_outlined,
                                   label: '${meal.cookingTime} min',
                                 ),
-                                _InfoChip(
-                                  icon: Icons.bar_chart_rounded,
-                                  label: meal.difficulty,
-                                ),
                                 if (meal.calories != null)
                                   _InfoChip(
                                     icon: Icons.local_fire_department_outlined,
@@ -204,6 +202,10 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
                                         : '${meal.caloriesFor(_servings)} kcal '
                                             'total (${meal.calories} each)',
                                   ),
+                                _InfoChip(
+                                icon: Icons.bar_chart_rounded,
+                                label: meal.difficulty,
+                                ),
                               ],
                             ),
 

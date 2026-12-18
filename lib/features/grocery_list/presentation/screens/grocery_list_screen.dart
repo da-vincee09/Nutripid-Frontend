@@ -4,6 +4,8 @@ import 'package:meal_recommendation_app/app/colors.dart';
 import 'package:meal_recommendation_app/features/grocery_list/data/grocery_checklist_storage.dart';
 import 'package:meal_recommendation_app/features/grocery_list/presentation/providers/grocery_list_provider.dart';
 import 'package:meal_recommendation_app/features/grocery_list/presentation/widgets/grocery_list_item_card.dart';
+import 'package:meal_recommendation_app/core/errors/error_message.dart';
+
 
 class GroceryListScreen extends ConsumerStatefulWidget {
   /// Both optional — omit both to let the backend default to the
@@ -77,7 +79,7 @@ class _GroceryListScreenState extends ConsumerState<GroceryListScreen> {
           child: CircularProgressIndicator(color: AppColors.burntOrange),
         ),
         error: (error, _) => _ErrorState(
-          message: error.toString(),
+          message: friendlyErrorMessage(error),
           onRetry: _reload,
         ),
         data: (list) {

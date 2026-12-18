@@ -43,4 +43,8 @@ class ApiConstants {
   // Favorite endpoints.
   static const String favorites = '/favorites';
   static String favoriteDetail(String mealId) => '/favorites/$mealId';
+
+  // Recipe suggestion endpoints.
+  static const String recipeSuggestions = '/recipe-suggestions';
+  static const String recipeSuggestionImage = '/recipe-suggestions/image';
 }
