@@ -64,6 +64,7 @@ class MealPlanEntryModel {
   final DateTime plannedDate;
   final String? mealSlot;
   final int servings;
+  final double? serverEstimatedCost;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -73,13 +74,15 @@ class MealPlanEntryModel {
     required this.plannedDate,
     this.mealSlot,
     this.servings = 1,
+    this.serverEstimatedCost,
     required this.createdAt,
     required this.updatedAt,
   });
 
-  // The meal's cost is stored for one serving, so scale it by the
-  // servings planned for this entry.
-  double get estimatedCost => meal.estimatedCost * servings;
+  // Computed by the server for the planned servings; falls back to a
+  // simple multiplication if an older server doesn't send it.
+  double get estimatedCost =>
+      serverEstimatedCost ?? meal.estimatedCost * servings;
 
   // Converts meal plan entry JSON data into a Dart model.
   factory MealPlanEntryModel.fromJson(Map<String, dynamic> json) {
@@ -91,6 +94,9 @@ class MealPlanEntryModel {
       plannedDate: DateTime.parse(json['planned_date'] as String),
       mealSlot: json['meal_slot'] as String?,
       servings: (json['servings'] as num?)?.toInt() ?? 1,
+      serverEstimatedCost: json['estimated_cost'] == null
+        ? null
+        : MealPlanMealSummaryModel._parseDecimal(json['estimated_cost']),
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
@@ -104,6 +110,7 @@ class MealPlanEntryModel {
       'planned_date': formatDate(plannedDate),
       'meal_slot': mealSlot,
       'servings': servings,
+      'estimated_cost': estimatedCost,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };

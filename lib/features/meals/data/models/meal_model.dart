@@ -146,6 +146,7 @@ class MealModel {
   final String? description;
   final String? imageUrl;
   final double estimatedCost;
+  final double? costOfFoodUsed;
   final int cookingTime;
   final String difficulty;
   final int servings;
@@ -161,6 +162,7 @@ class MealModel {
     this.description,
     this.imageUrl,
     required this.estimatedCost,
+    this.costOfFoodUsed,
     required this.cookingTime,
     required this.difficulty,
     required this.servings,
@@ -171,9 +173,19 @@ class MealModel {
     required this.instructions,
   });
 
-  // Estimated cost and calories are stored for ONE serving. These helpers
-  // scale them for the number of servings a user picks.
-  double estimatedCostFor(int servingCount) => estimatedCost * servingCount;
+  // estimatedCost is the cost to BUY one serving's ingredients (whole packs);
+  // costOfFoodUsed is the food actually used for one serving. More servings
+  // reuse the packs you already buy, so the estimate is the larger of the
+  // one-serving cost to buy and servings x food used.
+  double estimatedCostFor(int servingCount) {
+    if (servingCount <= 1) return estimatedCost;
+
+    final used = costOfFoodUsed;
+    if (used == null) return estimatedCost * servingCount;
+
+    final scaledUsed = used * servingCount;
+    return scaledUsed > estimatedCost ? scaledUsed : estimatedCost;
+  }
 
   int? caloriesFor(int servingCount) =>
       calories == null ? null : calories! * servingCount;
@@ -186,6 +198,9 @@ class MealModel {
       description: json['description'] as String?,
       imageUrl: json['image_url'] as String?,
       estimatedCost: _parseDecimal(json['estimated_cost']),
+      costOfFoodUsed: json['cost_of_food_used'] == null
+        ? null
+        : _parseDecimal(json['cost_of_food_used']),
       cookingTime: json['cooking_time'] as int,
       difficulty: json['difficulty'] as String,
       servings: json['servings'] as int,
@@ -216,6 +231,7 @@ class MealModel {
       'description': description,
       'image_url': imageUrl,
       'estimated_cost': estimatedCost,
+      'cost_of_food_used': costOfFoodUsed,
       'cooking_time': cookingTime,
       'difficulty': difficulty,
       'servings': servings,
