@@ -27,6 +27,44 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+    void _showAbout(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(
+          'About Nutripid',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'A budget-friendly meal recommendation app for students.',
+              textAlign: TextAlign.left,
+            ),
+            const SizedBox(height: 12),
+            const Text('Questions or recipe ideas?'),
+            const SizedBox(height: 4),
+            SelectableText(
+              'nutripid.org@gmail.com',
+              style: TextStyle(
+                color: AppColors.burntOrange,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
@@ -96,16 +134,7 @@ class SettingsScreen extends ConsumerWidget {
                   leading: const Icon(Icons.info_outline),
                   title: const Text('About Nutripid'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => showAboutDialog(
-                    context: context,
-                    applicationName: 'Nutripid',
-                    children: const [
-                      Text(
-                        'A budget-friendly meal recommendation app for students. '
-                        'Questions or recipe ideas? Email nutripid.org@gmail.com.',
-                      ),
-                    ],
-                  ),
+                  onTap: () => _showAbout(context),
                 ),
               ],
             ),
