@@ -1,4 +1,4 @@
-# Nutripid (Mobile App)
+# Nutripid (Frontend — Mobile App)
 
 A Flutter app that helps students find affordable, nutritious meals. It recommends meals from the user's budget, cooking skill, allergies, disliked ingredients, and pantry. It also plans the week, builds grocery lists, tracks savings, and shows whether each meal is nutritionally adequate for the user.
 
