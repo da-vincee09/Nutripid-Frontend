@@ -499,25 +499,25 @@ class _NutritionCard extends StatelessWidget {
       );
     }
 
-    final (verdictIcon, verdictColor, verdictTitle, verdictTip) =
-        switch (nutrition.plateCaloricAdequacy) {
+        final (verdictIcon, verdictColor, verdictTitle, verdictTip) =
+        switch (nutrition.portionCaloricAdequacy) {
       'within' => (
           Icons.check_circle_rounded,
           AppColors.olive,
-          'Fits your calorie needs with rice',
+          'Fits your calorie needs at the recommended portion',
           null,
         ),
       'below' => (
           Icons.arrow_downward_rounded,
           AppColors.burntOrange,
-          'A bit light for a full meal',
-          'Add a bigger rice portion or a side dish.',
+          'Still light for a full meal',
+          'Even the largest portion falls short. Add a side dish or another ulam.',
         ),
       'above' => (
           Icons.arrow_upward_rounded,
           AppColors.burntOrange,
-          'A bit heavy for one meal',
-          'Go easy on the rice portion.',
+          'Heavy for one meal',
+          'Even the smallest portion is on the high side. Have a smaller share.',
         ),
       _ => (
           Icons.help_outline_rounded,
@@ -558,41 +558,62 @@ class _NutritionCard extends StatelessWidget {
           ],
 
           // ---- Calorie gauge ----
-          if (nutrition.plateKcal != null &&
-              nutrition.plateKcalMin != null &&
-              nutrition.plateKcalMax != null) ...[
+          if (nutrition.portionPlateKcal != null &&
+              nutrition.portionPlateKcalMin != null &&
+              nutrition.portionPlateKcalMax != null &&
+              nutrition.portionDishKcal != null &&
+              nutrition.portionRiceKcal != null) ...[
             const SizedBox(height: 16),
             _PlateCalorieGauge(
-              dishKcal: nutrition.dishKcal!,
-              plateKcal: nutrition.plateKcal!,
-              bandMin: nutrition.plateKcalMin!,
-              bandMax: nutrition.plateKcalMax!,
+              dishKcal: nutrition.portionDishKcal!,
+              riceKcal: nutrition.portionRiceKcal!,
+              plateKcal: nutrition.portionPlateKcal!,
+              bandMin: nutrition.portionPlateKcalMin!,
+              bandMax: nutrition.portionPlateKcalMax!,
             ),
           ],
 
           // ---- Pairing suggestion ----
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: _FoodGroupPlate.goColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.rice_bowl_outlined,
-                    size: 20, color: _FoodGroupPlate.goColor),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Pair with about 1½ cups of cooked rice (≈300 kcal).',
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(fontWeight: FontWeight.w600),
+                    // ---- Recommended portion ----
+          if (nutrition.portionLabel != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: _FoodGroupPlate.goColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.rice_bowl_outlined,
+                      size: 20, color: _FoodGroupPlate.goColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Recommended for you',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.lightSecondaryText,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          nutrition.portionLabel!,
+                          style: theme.textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
 
           // ---- Food group breakdown (dish only) ----
           if (nutrition.foodGroupProportions != null) ...[
@@ -729,12 +750,14 @@ class _NutritionCard extends StatelessWidget {
 
 class _PlateCalorieGauge extends StatelessWidget {
   final double dishKcal;
+  final double riceKcal;       // new
   final double plateKcal;
   final double bandMin;
   final double bandMax;
 
   const _PlateCalorieGauge({
     required this.dishKcal,
+    required this.riceKcal,    // new
     required this.plateKcal,
     required this.bandMin,
     required this.bandMax,
@@ -830,7 +853,10 @@ class _PlateCalorieGauge extends StatelessWidget {
           runSpacing: 4,
           children: [
             _GaugeKey(color: AppColors.burntOrange, label: 'Dish ${dishKcal.round()} kcal'),
-            const _GaugeKey(color: _FoodGroupPlate.goColor, label: 'Rice 300 kcal'),
+            _GaugeKey(
+              color: _FoodGroupPlate.goColor,
+              label: 'Rice ${riceKcal.round()} kcal',
+            ),
             _GaugeKey(
               color: AppColors.olive,
               label: 'Target ${bandMin.round()}–${bandMax.round()}',

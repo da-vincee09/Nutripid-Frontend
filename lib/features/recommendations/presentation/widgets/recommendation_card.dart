@@ -258,21 +258,21 @@ class RecommendationCard extends StatelessWidget {
     final n = r.nutrition;
     if (n.isStaple || n.isUnavailable) return null;
 
-    if (n.isPlateBalanced) {
+    if (n.isPortionBalanced) {
       return const _NutritionBadge(
         icon: Icons.eco_rounded,
         label: 'Balanced with rice',
         color: AppColors.olive,
       );
     }
-    if (n.plateBelow) {
+    if (n.portionBelow) {
       return const _NutritionBadge(
         icon: Icons.add_circle_outline_rounded,
         label: 'Light, add a side',
         color: AppColors.burntOrange,
       );
     }
-    if (n.plateAbove) {
+    if (n.portionAbove) {
       return const _NutritionBadge(
         icon: Icons.restaurant_rounded,
         label: 'Hearty, go easy on rice',

@@ -60,6 +60,16 @@ class NutritionAdequacyModel {
   // Optional ingredients that would balance the dish (can be empty).
   final List<SuggestedAddonModel> suggestedAddons;
 
+  // Recommended portion: servings of the dish + cups of cooked rice that
+  // put the plate inside the per-meal calorie band.
+  final int? recommendedServings;
+  final double? recommendedRiceCups;
+  final double? portionPlateKcal;
+  final double? portionPlateKcalMin;
+  final double? portionPlateKcalMax;
+  final String portionCaloricAdequacy;
+  final bool? portionAdequate;
+
   const NutritionAdequacyModel({
     required this.caloricAdequacy,
     this.foodGroupProportions,
@@ -72,6 +82,13 @@ class NutritionAdequacyModel {
     this.plateKcalMax,
     this.isStaple = false,
     this.suggestedAddons = const [],
+    this.recommendedServings,
+    this.recommendedRiceCups,
+    this.portionPlateKcal,
+    this.portionPlateKcalMin,
+    this.portionPlateKcalMax,
+    this.portionCaloricAdequacy = 'unavailable',
+    this.portionAdequate,
   });
 
   factory NutritionAdequacyModel.fromJson(Map<String, dynamic> json) {
@@ -91,6 +108,14 @@ class NutritionAdequacyModel {
       suggestedAddons: ((json['suggested_addons'] as List<dynamic>?) ?? const [])
         .map((e) => SuggestedAddonModel.fromJson(e as Map<String, dynamic>))
         .toList(),
+      recommendedServings: json['recommended_servings'] as int?,
+      recommendedRiceCups: (json['recommended_rice_cups'] as num?)?.toDouble(),
+      portionPlateKcal: (json['portion_plate_kcal'] as num?)?.toDouble(),
+      portionPlateKcalMin: (json['portion_plate_kcal_min'] as num?)?.toDouble(),
+      portionPlateKcalMax: (json['portion_plate_kcal_max'] as num?)?.toDouble(),
+      portionCaloricAdequacy:
+          (json['portion_caloric_adequacy'] as String?) ?? 'unavailable',
+      portionAdequate: json['portion_adequate'] as bool?,
     );
   }
 
@@ -147,6 +172,42 @@ class NutritionAdequacyModel {
         : '${labels.sublist(0, labels.length - 1).join(', ')} and ${labels.last}';
     return 'Add $list to balance this meal.';
   }
+
+  // Recommended-portion status.
+  bool get hasPortion =>
+      recommendedServings != null &&
+      recommendedRiceCups != null &&
+      portionPlateKcal != null;
+  bool get portionWithin => portionCaloricAdequacy == 'within';
+  bool get portionBelow => portionCaloricAdequacy == 'below';
+  bool get portionAbove => portionCaloricAdequacy == 'above';
+
+  // True only when the recommended portion is explicitly adequate.
+  bool get isPortionBalanced => portionAdequate == true;
+
+  // Rice energy in the recommended portion (about 200 kcal per cup).
+  double? get portionRiceKcal =>
+      recommendedRiceCups == null ? null : recommendedRiceCups! * 200;
+
+  // Dish energy in the recommended portion (all servings of the dish).
+  double? get portionDishKcal =>
+      (portionPlateKcal == null || portionRiceKcal == null)
+          ? null
+          : portionPlateKcal! - portionRiceKcal!;
+
+  // "1 serving + 2½ cups rice"
+  String? get portionLabel {
+    if (!hasPortion) return null;
+    final servings = recommendedServings!;
+    final cups = recommendedRiceCups!;
+    final whole = cups.floor();
+    final hasHalf = (cups - whole) >= 0.5;
+    final cupText = whole == 0 ? '½' : (hasHalf ? '$whole½' : '$whole');
+    final cupUnit = cups <= 1 ? 'cup' : 'cups';
+    final servingUnit = servings == 1 ? 'serving' : 'servings';
+    return '$servings $servingUnit + $cupText $cupUnit rice';
+  }
+
   @override
   String toString() =>
       'NutritionAdequacyModel(caloricAdequacy: $caloricAdequacy, '
