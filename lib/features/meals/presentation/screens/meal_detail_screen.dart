@@ -297,7 +297,7 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
                       _SectionHeader(
                         icon: Icons.eco_outlined,
                         title: 'Nutrition',
-                        trailing: 'Per serving',
+                        trailing: 'Dish + rice',
                       ),
 
                       const SizedBox(height: 10),
@@ -455,18 +455,33 @@ class _NutritionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    // Caloric adequacy unavailable means the viewer hasn't set an
-    // activity level yet — prompt to complete their profile instead
-    // of showing a blank or misleading verdict.
+    // Staples (e.g. garlic fried rice) are not judged as an ulam.
+    if (nutrition.isStaple) {
+      return _SectionCard(
+        child: Row(
+          children: [
+            const Icon(Icons.rice_bowl_outlined,
+                color: AppColors.burntOrange, size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'This is a staple (Go food). Pair it with an ulam such as a '
+                'vegetable or protein dish.',
+                style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // No activity level / profile data yet.
     if (nutrition.isUnavailable) {
       return _SectionCard(
         child: Row(
           children: [
-            const Icon(
-              Icons.info_outline_rounded,
-              color: AppColors.burntOrange,
-              size: 22,
-            ),
+            const Icon(Icons.info_outline_rounded,
+                color: AppColors.burntOrange, size: 22),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -484,41 +499,112 @@ class _NutritionCard extends StatelessWidget {
       );
     }
 
+    final (verdictIcon, verdictColor, verdictTitle, verdictTip) =
+        switch (nutrition.plateCaloricAdequacy) {
+      'within' => (
+          Icons.check_circle_rounded,
+          AppColors.olive,
+          'Fits your calorie needs with rice',
+          null,
+        ),
+      'below' => (
+          Icons.arrow_downward_rounded,
+          AppColors.burntOrange,
+          'A bit light for a full meal',
+          'Add a bigger rice portion or a side dish.',
+        ),
+      'above' => (
+          Icons.arrow_upward_rounded,
+          AppColors.burntOrange,
+          'A bit heavy for one meal',
+          'Go easy on the rice portion.',
+        ),
+      _ => (
+          Icons.help_outline_rounded,
+          AppColors.lightSecondaryText,
+          'Calorie fit unavailable',
+          null,
+        ),
+    };
+
     return _SectionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Caloric verdict
+          // ---- Plate verdict ----
           Row(
             children: [
-              Icon(
-                _caloricIcon(nutrition.caloricAdequacy),
-                size: 20,
-                color: _caloricColor(nutrition.caloricAdequacy),
-              ),
+              Icon(verdictIcon, size: 22, color: verdictColor),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  nutrition.caloricAdequacyLabel,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  verdictTitle,
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
             ],
           ),
+          if (verdictTip != null) ...[
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 32),
+              child: Text(
+                verdictTip,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: AppColors.lightSecondaryText),
+              ),
+            ),
+          ],
 
+          // ---- Calorie gauge ----
+          if (nutrition.plateKcal != null &&
+              nutrition.plateKcalMin != null &&
+              nutrition.plateKcalMax != null) ...[
+            const SizedBox(height: 16),
+            _PlateCalorieGauge(
+              dishKcal: nutrition.dishKcal!,
+              plateKcal: nutrition.plateKcal!,
+              bandMin: nutrition.plateKcalMin!,
+              bandMax: nutrition.plateKcalMax!,
+            ),
+          ],
+
+          // ---- Pairing suggestion ----
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: _FoodGroupPlate.goColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.rice_bowl_outlined,
+                    size: 20, color: _FoodGroupPlate.goColor),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Pair with about 1½ cups of cooked rice (≈300 kcal).',
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // ---- Food group breakdown (dish only) ----
           if (nutrition.foodGroupProportions != null) ...[
             const SizedBox(height: 18),
             Text(
-              'Food group breakdown',
+              'Food groups in the dish (rice not included)',
               style: theme.textTheme.bodySmall?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: AppColors.lightSecondaryText,
               ),
             ),
             const SizedBox(height: 10),
-
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -533,49 +619,60 @@ class _NutritionCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (nutrition.goPercent > 0)
+                      if (nutrition.goPercent > 0) ...[
                         _FoodGroupLegend(
                           color: _FoodGroupPlate.goColor,
-                          label:
-                              'Go ${nutrition.goPercent.toStringAsFixed(0)}%',
+                          label: 'Go ${nutrition.goPercent.toStringAsFixed(0)}%',
                         ),
-                      if (nutrition.goPercent > 0) const SizedBox(height: 6),
-                      if (nutrition.growPercent > 0)
+                        const SizedBox(height: 6),
+                      ],
+                      if (nutrition.growPercent > 0) ...[
                         _FoodGroupLegend(
                           color: _FoodGroupPlate.growColor,
-                          label:
-                              'Grow ${nutrition.growPercent.toStringAsFixed(0)}%',
+                          label: 'Grow ${nutrition.growPercent.toStringAsFixed(0)}%',
                         ),
-                      if (nutrition.growPercent > 0)
                         const SizedBox(height: 6),
+                      ],
                       if (nutrition.glowPercent > 0)
                         _FoodGroupLegend(
                           color: _FoodGroupPlate.glowColor,
-                          label:
-                              'Glow ${nutrition.glowPercent.toStringAsFixed(0)}%',
+                          label: 'Glow ${nutrition.glowPercent.toStringAsFixed(0)}%',
                         ),
                     ],
                   ),
                 ),
               ],
             ),
-
-            if (nutrition.foodGroupAdequate == false) ...[
+            if (nutrition.foodGroupAdequate != null) ...[
               const SizedBox(height: 10),
-              Text(
-                'Outside the recommended Pinggang Pinoy range.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.lightSecondaryText,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    nutrition.foodGroupAdequate!
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.lightbulb_outline_rounded,
+                    size: 18,
+                    color: nutrition.foodGroupAdequate!
+                        ? AppColors.olive
+                        : AppColors.burntOrange,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _foodGroupMessage(nutrition),
+                      style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+                    ),
+                  ),
+                ],
               ),
             ],
           ] else ...[
             const SizedBox(height: 10),
             Text(
               'Not enough classified ingredients to show a food-group breakdown.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.lightSecondaryText,
-              ),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: AppColors.lightSecondaryText),
             ),
           ],
         ],
@@ -583,29 +680,161 @@ class _NutritionCard extends StatelessWidget {
     );
   }
 
-  IconData _caloricIcon(String adequacy) {
-    switch (adequacy) {
-      case 'within':
-        return Icons.check_circle_rounded;
-      case 'below':
-        return Icons.arrow_downward_rounded;
-      case 'above':
-        return Icons.arrow_upward_rounded;
-      default:
-        return Icons.help_outline_rounded;
+  static String _foodGroupMessage(NutritionAdequacyModel n) {
+    if (n.foodGroupAdequate == true) {
+      return 'Good balance of protein (Grow) and vegetables (Glow).';
     }
+    // Failing dishes are either low or high in protein.
+    return n.growShareOfUlam < 25
+        ? 'Low in protein. Add an egg, tofu or fish to balance it.'
+        : 'Mostly protein. Add vegetables on the side to balance it.';
   }
+}
 
-  Color _caloricColor(String adequacy) {
-    switch (adequacy) {
-      case 'within':
-        return AppColors.olive;
-      case 'below':
-      case 'above':
-        return AppColors.burntOrange;
-      default:
-        return AppColors.lightSecondaryText;
-    }
+// ============================================================
+// PLATE CALORIE GAUGE (dish + rice vs. your per-meal target)
+// ============================================================
+
+class _PlateCalorieGauge extends StatelessWidget {
+  final double dishKcal;
+  final double plateKcal;
+  final double bandMin;
+  final double bandMax;
+
+  const _PlateCalorieGauge({
+    required this.dishKcal,
+    required this.plateKcal,
+    required this.bandMin,
+    required this.bandMax,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scaleMax = math.max(bandMax * 1.3, plateKcal * 1.1);
+
+    double x(double kcal, double width) =>
+        (kcal / scaleMax).clamp(0.0, 1.0) * width;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final w = constraints.maxWidth;
+            const barHeight = 16.0;
+
+            return SizedBox(
+              height: barHeight + 6,
+              child: Stack(
+                children: [
+                  // Track
+                  Positioned(
+                    top: 3,
+                    left: 0,
+                    right: 0,
+                    height: barHeight,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.grey.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                  // Target band
+                  Positioned(
+                    top: 0,
+                    left: x(bandMin, w),
+                    width: x(bandMax, w) - x(bandMin, w),
+                    height: barHeight + 6,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.olive.withValues(alpha: 0.18),
+                        border: Border.all(color: AppColors.olive, width: 1.5),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ),
+                  // Dish portion
+                  Positioned(
+                    top: 3,
+                    left: 0,
+                    width: x(dishKcal, w),
+                    height: barHeight,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.burntOrange,
+                        borderRadius: BorderRadius.horizontal(
+                          left: Radius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Rice portion
+                  Positioned(
+                    top: 3,
+                    left: x(dishKcal, w),
+                    width: x(plateKcal, w) - x(dishKcal, w),
+                    height: barHeight,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: _FoodGroupPlate.goColor,
+                        borderRadius: BorderRadius.horizontal(
+                          right: Radius.circular(
+                            plateKcal >= scaleMax ? 8 : 0,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 14,
+          runSpacing: 4,
+          children: [
+            _GaugeKey(color: AppColors.burntOrange, label: 'Dish ${dishKcal.round()} kcal'),
+            const _GaugeKey(color: _FoodGroupPlate.goColor, label: 'Rice 300 kcal'),
+            _GaugeKey(
+              color: AppColors.olive,
+              label: 'Target ${bandMin.round()}–${bandMax.round()}',
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Total ${plateKcal.round()} kcal per plate',
+          style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      ],
+    );
+  }
+}
+
+class _GaugeKey extends StatelessWidget {
+  final Color color;
+  final String label;
+
+  const _GaugeKey({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+        ),
+        const SizedBox(width: 5),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
   }
 }
 

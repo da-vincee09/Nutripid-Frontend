@@ -19,6 +19,7 @@ class RecommendationCard extends StatelessWidget {
     final theme = Theme.of(context);
     final meal = recommendation.meal;
     final adaptation = recommendation.adaptation;
+    final nutritionBadge = _nutritionBadge(recommendation);
 
     return Container(
       decoration: BoxDecoration(
@@ -117,9 +118,10 @@ class RecommendationCard extends StatelessWidget {
                         ],
                       ),
 
-                      if (recommendation.nutrition.isBalanced) ...[
+                      // Plate-level nutrition badge (dish + rice)
+                      if (nutritionBadge != null) ...[
                         const SizedBox(height: 6),
-                        const _NutritionBadge(),
+                        nutritionBadge,
                       ],
 
                       const SizedBox(height: 6),
@@ -250,6 +252,36 @@ class RecommendationCard extends StatelessWidget {
     );
   }
 
+  // One small badge from the plate-level (dish + rice) verdict.
+  // Staples and unavailable data show no badge.
+  Widget? _nutritionBadge(RecommendationModel r) {
+    final n = r.nutrition;
+    if (n.isStaple || n.isUnavailable) return null;
+
+    if (n.isPlateBalanced) {
+      return const _NutritionBadge(
+        icon: Icons.eco_rounded,
+        label: 'Balanced with rice',
+        color: AppColors.olive,
+      );
+    }
+    if (n.plateBelow) {
+      return const _NutritionBadge(
+        icon: Icons.add_circle_outline_rounded,
+        label: 'Light, add a side',
+        color: AppColors.burntOrange,
+      );
+    }
+    if (n.plateAbove) {
+      return const _NutritionBadge(
+        icon: Icons.restaurant_rounded,
+        label: 'Hearty, go easy on rice',
+        color: AppColors.burntOrange,
+      );
+    }
+    return null;
+  }
+
   double _coverageValue(String value) {
     final percentage =
         double.tryParse(value.replaceAll(RegExp(r'[^0-9.]'), ''));
@@ -336,28 +368,36 @@ class _ScoreBadge extends StatelessWidget {
 }
 
 class _NutritionBadge extends StatelessWidget {
-  const _NutritionBadge();
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  const _NutritionBadge({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.olive.withValues(alpha: 0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.olive.withValues(alpha: 0.25)),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.eco_rounded, size: 12, color: AppColors.olive),
+          Icon(icon, size: 12, color: color),
           const SizedBox(width: 4),
           Text(
-            'Nutritionally balanced',
+            label,
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: AppColors.olive,
+              color: color,
             ),
           ),
         ],
