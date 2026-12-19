@@ -1,3 +1,38 @@
+import 'package:meal_recommendation_app/core/utils/ingredient_display.dart';
+
+// One optional ingredient that would balance a dish (e.g. 1 egg).
+class SuggestedAddonModel {
+  final String ingredient;
+  final double quantity;
+  final String unit;
+
+  const SuggestedAddonModel({
+    required this.ingredient,
+    required this.quantity,
+    required this.unit,
+  });
+
+  factory SuggestedAddonModel.fromJson(Map<String, dynamic> json) {
+    return SuggestedAddonModel(
+      ingredient: json['ingredient'] as String,
+      quantity: (json['quantity'] as num).toDouble(),
+      unit: (json['unit'] as String?) ?? '',
+    );
+  }
+
+  // "1 egg", "100 g pechay", "2 pcs egg"
+  String get label {
+    final rounded = double.parse(quantity.toStringAsFixed(2));
+    final qty = rounded == rounded.roundToDouble()
+        ? rounded.toInt().toString()
+        : rounded.toString();
+    final u = unit.trim().toLowerCase();
+    final showUnit = u.isNotEmpty && !(u == 'pcs' && rounded == 1);
+    final name = formatIngredientName(ingredient).toLowerCase();
+    return showUnit ? '$qty $u $name' : '$qty $name';
+  }
+}
+
 // Represents the nutritional adequacy information of a meal.
 class NutritionAdequacyModel {
   // Ulam-only calorie verdict: within, below, above or unavailable.
@@ -22,6 +57,9 @@ class NutritionAdequacyModel {
   // True for staple meals (e.g. garlic fried rice), which are not judged as an ulam.
   final bool isStaple;
 
+  // Optional ingredients that would balance the dish (can be empty).
+  final List<SuggestedAddonModel> suggestedAddons;
+
   const NutritionAdequacyModel({
     required this.caloricAdequacy,
     this.foodGroupProportions,
@@ -33,6 +71,7 @@ class NutritionAdequacyModel {
     this.plateKcalMin,
     this.plateKcalMax,
     this.isStaple = false,
+    this.suggestedAddons = const [],
   });
 
   factory NutritionAdequacyModel.fromJson(Map<String, dynamic> json) {
@@ -49,6 +88,9 @@ class NutritionAdequacyModel {
       plateKcalMin: (json['plate_kcal_min'] as num?)?.toDouble(),
       plateKcalMax: (json['plate_kcal_max'] as num?)?.toDouble(),
       isStaple: (json['is_staple'] as bool?) ?? false,
+      suggestedAddons: ((json['suggested_addons'] as List<dynamic>?) ?? const [])
+        .map((e) => SuggestedAddonModel.fromJson(e as Map<String, dynamic>))
+        .toList(),
     );
   }
 
@@ -96,6 +138,15 @@ class NutritionAdequacyModel {
     }
   }
 
+  // "Add 1 egg to balance this meal." or null when nothing is suggested.
+  String? get addonHint {
+    if (suggestedAddons.isEmpty) return null;
+    final labels = suggestedAddons.map((a) => a.label).toList();
+    final list = labels.length == 1
+        ? labels.first
+        : '${labels.sublist(0, labels.length - 1).join(', ')} and ${labels.last}';
+    return 'Add $list to balance this meal.';
+  }
   @override
   String toString() =>
       'NutritionAdequacyModel(caloricAdequacy: $caloricAdequacy, '

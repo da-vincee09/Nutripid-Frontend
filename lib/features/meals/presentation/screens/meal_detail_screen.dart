@@ -644,28 +644,54 @@ class _NutritionCard extends StatelessWidget {
               ],
             ),
             if (nutrition.foodGroupAdequate != null) ...[
-              const SizedBox(height: 10),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    nutrition.foodGroupAdequate!
-                        ? Icons.check_circle_outline_rounded
-                        : Icons.lightbulb_outline_rounded,
-                    size: 18,
-                    color: nutrition.foodGroupAdequate!
-                        ? AppColors.olive
-                        : AppColors.burntOrange,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _foodGroupMessage(nutrition),
-                      style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+              const SizedBox(height: 12),
+              if (nutrition.foodGroupAdequate!)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.check_circle_outline_rounded,
+                      size: 18,
+                      color: AppColors.olive,
                     ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _foodGroupMessage(nutrition),
+                        style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.burntOrange.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ],
-              ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.lightbulb_outline_rounded,
+                        size: 18,
+                        color: AppColors.burntOrange,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _foodGroupMessage(nutrition),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ] else ...[
             const SizedBox(height: 10),
@@ -684,7 +710,13 @@ class _NutritionCard extends StatelessWidget {
     if (n.foodGroupAdequate == true) {
       return 'Good balance of protein (Grow) and vegetables (Glow).';
     }
-    // Failing dishes are either low or high in protein.
+
+    // Specific hint from the server: the optional ingredient in this
+    // recipe that balances the dish.
+    final hint = n.addonHint;
+    if (hint != null) return hint;
+
+    // Generic fallback when no add-on in this recipe can fix it.
     return n.growShareOfUlam < 25
         ? 'Low in protein. Add an egg, tofu or fish to balance it.'
         : 'Mostly protein. Add vegetables on the side to balance it.';
