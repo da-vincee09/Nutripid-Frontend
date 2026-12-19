@@ -27,13 +27,13 @@ class AddEditMealPlanEntryScreen extends ConsumerStatefulWidget {
       _AddEditMealPlanEntryScreenState();
 }
 
-class _AddEditMealPlanEntryScreenState
-    extends ConsumerState<AddEditMealPlanEntryScreen> {
+class _AddEditMealPlanEntryScreenState extends ConsumerState<AddEditMealPlanEntryScreen> {
   late DateTime _selectedDate;
   String? _selectedSlot;
   String? _selectedMealId;
   String _mealSearchQuery = '';
   int _servings = 1;
+  bool _servingsTouched = false;
   bool _isSaving = false;
 
   static const _maxServings = 20;
@@ -230,7 +230,10 @@ class _AddEditMealPlanEntryScreenState
                     IconButton.outlined(
                       tooltip: 'Fewer servings',
                       onPressed: _servings > 1
-                          ? () => setState(() => _servings--)
+                          ? () => setState(() {
+                                _servings--;
+                                _servingsTouched = true;
+                              })
                           : null,
                       icon: const Icon(Icons.remove),
                     ),
@@ -247,7 +250,10 @@ class _AddEditMealPlanEntryScreenState
                     IconButton.outlined(
                       tooltip: 'More servings',
                       onPressed: _servings < _maxServings
-                          ? () => setState(() => _servings++)
+                          ? () => setState(() {
+                                _servings++;
+                                _servingsTouched = true;
+                              })
                           : null,
                       icon: const Icon(Icons.add),
                     ),
@@ -297,7 +303,24 @@ class _AddEditMealPlanEntryScreenState
                       meal: meal,
                       servings: _servings,
                       isSelected: isSelected,
-                      onTap: () => setState(() => _selectedMealId = meal.id),
+                    onTap: () async {
+                        setState(() => _selectedMealId = meal.id);
+                        if (widget.isEditing || _servingsTouched) return;
+                        try {
+                          final n = await ref.read(
+                            mealNutritionAdequacyProvider(meal.id).future,
+                          );
+                          final rec = n.recommendedServings;
+                          if (mounted &&
+                              rec != null &&
+                              _selectedMealId == meal.id &&
+                              !_servingsTouched) {
+                            setState(() => _servings = rec);
+                          }
+                        } catch (_) {
+                          // Keep the current servings if nutrition can't load.
+                        }
+                      },
                     );
                   },
                 );

@@ -302,7 +302,11 @@ class _MealDetailScreenState extends ConsumerState<MealDetailScreen> {
 
                       const SizedBox(height: 10),
 
-                      _NutritionSection(mealId: meal.id),
+                      _NutritionSection(
+                        mealId: meal.id,
+                        currentServings: _servings,
+                        onUseServings: (value) => setState(() => _servings = value),
+                      ),
 
                       // ================= INSTRUCTIONS =================
                       const SizedBox(height: 28),
@@ -410,8 +414,14 @@ class _ServingsStepper extends StatelessWidget {
 
 class _NutritionSection extends ConsumerWidget {
   final String mealId;
+  final int currentServings;
+  final ValueChanged<int> onUseServings;
 
-  const _NutritionSection({required this.mealId});
+  const _NutritionSection({
+    required this.mealId,
+    required this.currentServings,
+    required this.onUseServings,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -441,15 +451,25 @@ class _NutritionSection extends ConsumerWidget {
               ),
         ),
       ),
-      data: (nutrition) => _NutritionCard(nutrition: nutrition),
+      data: (nutrition) => _NutritionCard(
+        nutrition: nutrition,
+        currentServings: currentServings,
+        onUseServings: onUseServings,
+      ),
     );
   }
 }
 
 class _NutritionCard extends StatelessWidget {
   final NutritionAdequacyModel nutrition;
+  final int currentServings;
+  final ValueChanged<int> onUseServings;
 
-  const _NutritionCard({required this.nutrition});
+  const _NutritionCard({
+    required this.nutrition,
+    required this.currentServings,
+    required this.onUseServings,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -573,45 +593,80 @@ class _NutritionCard extends StatelessWidget {
             ),
           ],
 
-          // ---- Pairing suggestion ----
-          const SizedBox(height: 14),
-                    // ---- Recommended portion ----
+          // ---- Recommended portion (tap to apply the servings) ----
           if (nutrition.portionLabel != null) ...[
             const SizedBox(height: 14),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: _FoodGroupPlate.goColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.rice_bowl_outlined,
-                      size: 20, color: _FoodGroupPlate.goColor),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Recommended for you',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.lightSecondaryText,
-                            fontWeight: FontWeight.w600,
+            Builder(
+              builder: (context) {
+                final recommended = nutrition.recommendedServings;
+                final applied =
+                    recommended != null && recommended == currentServings;
+
+                return Material(
+                  color: _FoodGroupPlate.goColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: (recommended == null || applied)
+                        ? null
+                        : () => onUseServings(recommended),
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.rice_bowl_outlined,
+                              size: 20, color: _FoodGroupPlate.goColor),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Recommended for you',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppColors.lightSecondaryText,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  nutrition.portionLabel!,
+                                  style: theme.textTheme.bodyMedium
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                if (recommended != null) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    applied
+                                        ? 'Servings set to $recommended'
+                                        : 'Tap to set servings to $recommended',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: applied
+                                          ? AppColors.olive
+                                          : AppColors.burntOrange,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          nutrition.portionLabel!,
-                          style: theme.textTheme.bodyMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ],
+                          if (recommended != null)
+                            Icon(
+                              applied
+                                  ? Icons.check_circle_rounded
+                                  : Icons.touch_app_outlined,
+                              size: 20,
+                              color: applied
+                                  ? AppColors.olive
+                                  : AppColors.burntOrange,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ],
-              ),
+                );
+              },
             ),
           ],
 
