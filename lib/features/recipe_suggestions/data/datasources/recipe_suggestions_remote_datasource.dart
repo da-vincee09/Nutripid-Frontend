@@ -4,9 +4,15 @@ import 'package:meal_recommendation_app/core/networks/api_constants.dart';
 import 'package:meal_recommendation_app/features/recipe_suggestions/data/models/recipe_suggestion_model.dart';
 import 'package:meal_recommendation_app/features/recipe_suggestions/domain/entities/recipe_suggestion.dart';
 
+// Talks to the recipe suggestion endpoints. Returns models on success and
+// throws the app's own exceptions on failure, so callers never see Dio errors.
 abstract class RecipeSuggestionsRemoteDatasource {
+  // Uploads a photo and returns its URL. The URL is then included in the
+  // body passed to submit().
   Future<String> uploadImage(String filePath);
+  // Sends a new recipe suggestion from the current user.
   Future<RecipeSuggestionModel> submit(Map<String, dynamic> body);
+  // Fetches the suggestions the current user has submitted.
   Future<List<RecipeSuggestionModel>> getMine();
 }
 
@@ -17,6 +23,7 @@ class RecipeSuggestionsRemoteDatasourceImpl implements RecipeSuggestionsRemoteDa
   RecipeSuggestionsRemoteDatasourceImpl({required Dio dio}) : _dio = dio;
 
   // The backend only accepts known image types, so the type is set explicitly.
+  // Anything that is not png or webp is sent as jpeg.
   String _mimeFor(String path) {
     final p = path.toLowerCase();
     if (p.endsWith('.png')) return 'image/png';
@@ -27,6 +34,7 @@ class RecipeSuggestionsRemoteDatasourceImpl implements RecipeSuggestionsRemoteDa
   @override
   Future<String> uploadImage(String filePath) async {
     try {
+      // Splits on both / and \ so the file name works on any platform.
       final name = filePath.split(RegExp(r'[\\/]')).last;
       final form = FormData.fromMap({
         'file': await MultipartFile.fromFile(
@@ -42,6 +50,7 @@ class RecipeSuggestionsRemoteDatasourceImpl implements RecipeSuggestionsRemoteDa
         data: form,
         options: Options(contentType: 'multipart/form-data'),
       );
+      // The backend replies with {"url": "..."}.
       return (response.data as Map<String, dynamic>)['url'] as String;
     } on DioException catch (e) {
       throw _mapDioException(e);
@@ -70,7 +79,11 @@ class RecipeSuggestionsRemoteDatasourceImpl implements RecipeSuggestionsRemoteDa
     }
   }
 
+  // Converts a DioException into one of the app's exceptions, so the layers
+  // above only deal with errors they know how to show.
   Exception _mapDioException(DioException e) {
+    // Timeouts and connection failures all mean the same thing to the user:
+    // the server could not be reached.
     final isConnectivityIssue = switch (e.type) {
       DioExceptionType.connectionTimeout ||
       DioExceptionType.sendTimeout ||
@@ -80,15 +93,19 @@ class RecipeSuggestionsRemoteDatasourceImpl implements RecipeSuggestionsRemoteDa
       _ => false,
     };
 
+    // No response at all also counts as a network problem.
     if (isConnectivityIssue || e.response == null) return const NetworkException();
 
     switch (e.response?.statusCode) {
       case 401:
+        // Missing or expired login.
         return const UnauthorizedException();
       case 422:
+        // FastAPI returns the field errors as a list under "detail".
         final errors = e.response?.data?['detail'] as List<dynamic>? ?? [];
         return ValidationException(errors);
       case 429:
+        // The user has hit the limit on how many suggestions they can submit.
         return const SuggestionLimitException();
       default:
         return const ServerException();

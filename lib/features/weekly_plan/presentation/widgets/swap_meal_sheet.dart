@@ -4,17 +4,21 @@ import 'package:meal_recommendation_app/app/colors.dart';
 import 'package:meal_recommendation_app/core/utils/currency_utils.dart';
 import 'package:meal_recommendation_app/features/weekly_plan/data/models/weekly_plan_draft_model.dart';
 
-// Bottom sheet listing the other suggested meals to swap in.
+// Bottom sheet listing the other suggested meals to swap in. Returns the
+// meal the user tapped, or null if the sheet was dismissed without choosing.
 Future<AlternativeMealModel?> showSwapMealSheet(
   BuildContext context, {
   required List<AlternativeMealModel> alternatives,
   required String currentMealId,
 }) {
+  // Leaves out the meal already in the slot, since swapping it with itself
+  // would do nothing.
   final options =
       alternatives.where((a) => a.meal.id != currentMealId).toList();
 
   return showModalBottomSheet<AlternativeMealModel>(
     context: context,
+    // Lets the sheet grow taller than the default half screen.
     isScrollControlled: true,
     showDragHandle: true,
     shape: const RoundedRectangleBorder(
@@ -22,6 +26,8 @@ Future<AlternativeMealModel?> showSwapMealSheet(
     ),
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
+      // Caps the height at 75% of the screen. The list inside scrolls once
+      // it goes past that.
       return ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(sheetContext).size.height * 0.75,
@@ -49,12 +55,16 @@ Future<AlternativeMealModel?> showSwapMealSheet(
                 ),
               ),
             ),
+            // Possible when the draft had no alternatives besides the
+            // current meal.
             if (options.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(24),
                 child: Text('No other meals available.'),
               )
             else
+              // Flexible lets the list shrink to fit short lists and scroll
+              // within the height cap for long ones.
               Flexible(
                 child: ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -63,6 +73,8 @@ Future<AlternativeMealModel?> showSwapMealSheet(
                       const SizedBox(height: 10),
                   itemBuilder: (context, index) => _SwapOptionTile(
                     option: options[index],
+                    // Closes the sheet and hands the chosen meal back to
+                    // the caller.
                     onTap: () => Navigator.of(sheetContext).pop(options[index]),
                   ),
                 ),
@@ -74,6 +86,8 @@ Future<AlternativeMealModel?> showSwapMealSheet(
   );
 }
 
+// One alternative meal in the sheet: image, name, cost, and a "Pantry-ready"
+// tag when it can be made from what the user already has.
 class _SwapOptionTile extends StatelessWidget {
   final AlternativeMealModel option;
   final VoidCallback onTap;
@@ -84,6 +98,8 @@ class _SwapOptionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final meal = option.meal;
+    // 'adapt' is the server's decision that the meal works with the user's
+    // pantry, possibly after substitutions.
     final usesPantry = option.pantryDecision == 'adapt';
 
     return Material(
@@ -96,6 +112,8 @@ class _SwapOptionTile extends StatelessWidget {
           padding: const EdgeInsets.all(10),
           child: Row(
             children: [
+              // Meal image, with the placeholder icon if there is no image
+              // or it fails to load.
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: SizedBox(
@@ -125,6 +143,7 @@ class _SwapOptionTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
+                    // Cost first, then the pantry tag if it applies.
                     Row(
                       children: [
                         const Icon(
@@ -174,6 +193,7 @@ class _SwapOptionTile extends StatelessWidget {
     );
   }
 
+  // Used both while the image loads and when it is missing or fails.
   Widget _placeholder() {
     return Container(
       color: AppColors.burntOrange.withValues(alpha: 0.1),

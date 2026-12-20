@@ -26,14 +26,18 @@ class _WeeklyPlanLoadingStateState extends State<WeeklyPlanLoadingState>
   @override
   Widget build(BuildContext context) {
 
+    // Rebuilds on every animation tick. t goes from 0 to 1 and then repeats.
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
         final t = _controller.value;
+        // Splits each cycle into four steps, showing 0 to 3 dots.
         final dotCount = (t * 4).floor().clamp(0, 3);
 
         return Stack(
           children: [
+            // Fake layout that can't be scrolled or tapped. It mirrors the
+            // real screen: summary card, day strip, then three meal slots.
             IgnorePointer(
               child: ListView(
                 physics: const NeverScrollableScrollPhysics(),
@@ -54,7 +58,7 @@ class _WeeklyPlanLoadingStateState extends State<WeeklyPlanLoadingState>
                       ),
                     ),
                   ),
-                  // Meal slot placeholders.
+                  // Meal slot placeholders: a heading bone, then a card.
                   for (var i = 0; i < 3; i++) ...[
                     const SizedBox(height: 22),
                     _Bone(t: t, width: 90, height: 14),
@@ -64,6 +68,8 @@ class _WeeklyPlanLoadingStateState extends State<WeeklyPlanLoadingState>
                 ],
               ),
             ),
+            // Pinned to the bottom, in the same spot as the bottom bar's
+            // area on the loaded screen.
             Positioned(
               left: 0,
               right: 0,
@@ -77,6 +83,8 @@ class _WeeklyPlanLoadingStateState extends State<WeeklyPlanLoadingState>
   }
 }
 
+// Pill with a spinner and the "BUILDING YOUR WEEK..." label. The parent
+// passes in dotCount, so this widget has no animation of its own.
 class _LoadingPill extends StatelessWidget {
   final int dotCount;
 
@@ -136,6 +144,7 @@ class _LoadingPill extends StatelessWidget {
 }
 
 // Same shape as WeeklyPlanSlotCard so the layout doesn't jump.
+// t is the shared animation value, passed down to each bone.
 class _SkeletonCard extends StatelessWidget {
   final double t;
 
@@ -153,6 +162,8 @@ class _SkeletonCard extends StatelessWidget {
       ),
       child: Row(
         children: [
+          // Image on the left, title and tags in the middle, and a round
+          // bone on the right standing in for the swap button.
           _Bone(t: t, width: 76, height: 76, radius: 14),
           const SizedBox(width: 14),
           Expanded(
@@ -182,6 +193,7 @@ class _SkeletonCard extends StatelessWidget {
   }
 }
 
+// One grey placeholder block with a highlight that sweeps across it.
 class _Bone extends StatelessWidget {
   final double t;
   final double? width;
@@ -198,6 +210,8 @@ class _Bone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    // The light mode highlight is darker than the base, and the dark mode
+    // one is lighter, so the sweep is visible in both themes.
     final base = isDark
         ? Colors.white.withValues(alpha: 0.07)
         : Colors.black.withValues(alpha: 0.07);
@@ -210,6 +224,8 @@ class _Bone extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
+        // A narrow highlight band in the middle of the gradient, moved
+        // sideways as t changes.
         gradient: LinearGradient(
           colors: [base, highlight, base],
           stops: const [0.35, 0.5, 0.65],
@@ -220,6 +236,8 @@ class _Bone extends StatelessWidget {
   }
 }
 
+// Shifts a gradient sideways by a fraction of the widget's width. This is
+// what moves the shimmer highlight across each bone.
 class _SlideGradient extends GradientTransform {
   final double slidePercent;
 

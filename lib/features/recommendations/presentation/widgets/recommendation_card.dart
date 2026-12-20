@@ -4,6 +4,9 @@ import 'package:meal_recommendation_app/app/colors.dart';
 import 'package:meal_recommendation_app/core/utils/currency_utils.dart';
 import 'package:meal_recommendation_app/features/recommendations/data/models/recommendation_model.dart';
 
+// One recommended meal in the list: image, name, score, how much of it the
+// user can already make, any ingredient adaptations, and the estimated cost.
+// It has no state, so the screen passes in the data and the tap action.
 class RecommendationCard extends StatelessWidget {
   final RecommendationModel recommendation;
   final VoidCallback onTap;
@@ -19,8 +22,11 @@ class RecommendationCard extends StatelessWidget {
     final theme = Theme.of(context);
     final meal = recommendation.meal;
     final adaptation = recommendation.adaptation;
+     // null when there is nothing worth showing for this meal.
     final nutritionBadge = _nutritionBadge(recommendation);
 
+    // The shadow sits on an outer Container because the Material below clips
+    // its content, which would cut the shadow off.
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
@@ -43,7 +49,7 @@ class RecommendationCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Meal image
+                // Meal image, with the recommended badge on top of it.
                 ClipRRect(
                   borderRadius: BorderRadius.circular(16),
                   child: SizedBox(
@@ -52,6 +58,8 @@ class RecommendationCard extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
+                        // Spinner while the image loads, and the placeholder
+                        // icon if there is no image or it fails to load.
                         meal.imageUrl != null
                             ? CachedNetworkImage(
                                 imageUrl: meal.imageUrl!,
@@ -155,6 +163,8 @@ class RecommendationCard extends StatelessWidget {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(10),
                         child: LinearProgressIndicator(
+                          // The percentage arrives as display text, so it is
+                          // converted back to a 0 to 1 value for the bar.
                           value: _coverageValue(
                             recommendation.displayCoveragePercent,
                           ),
@@ -165,7 +175,9 @@ class RecommendationCard extends StatelessWidget {
                         ),
                       ),
 
-                      // Adaptations
+                      // Adaptations: only shown if the recipe had to be
+                      // changed to fit what the user has. Each chip appears
+                      // only when its count is above zero.
                       if (adaptation.hasAdaptations) ...[
                         const SizedBox(height: 10),
                         Wrap(
@@ -199,7 +211,8 @@ class RecommendationCard extends StatelessWidget {
 
                       const SizedBox(height: 10),
 
-                      // Bottom row
+                      // Bottom row: estimated cost, and an arrow showing the
+                      // card opens the details.
                       Row(
                         children: [
                           Container(
@@ -282,6 +295,9 @@ class RecommendationCard extends StatelessWidget {
     return null;
   }
 
+  // Turns display text like "75%" into 0.75 by stripping everything except
+  // digits and dots. Falls back to 0 if it can't be parsed, and clamps to
+  // the 0 to 1 range the progress bar accepts.
   double _coverageValue(String value) {
     final percentage =
         double.tryParse(value.replaceAll(RegExp(r'[^0-9.]'), ''));
@@ -291,6 +307,7 @@ class RecommendationCard extends StatelessWidget {
     return (percentage / 100).clamp(0.0, 1.0);
   }
 
+  // Shown while the image is loading.
   Widget _imagePlaceholder() {
     return Container(
       color: AppColors.burntOrange.withValues(alpha: 0.08),
@@ -307,6 +324,7 @@ class RecommendationCard extends StatelessWidget {
     );
   }
 
+  // Shown when the meal has no image, or the image fails to load.
   Widget _placeholderImage() {
     return Container(
       color: AppColors.burntOrange.withValues(alpha: 0.1),
@@ -319,6 +337,7 @@ class RecommendationCard extends StatelessWidget {
   }
 }
 
+// The orange score pill next to the meal name.
 class _ScoreBadge extends StatelessWidget {
   final String label;
 
@@ -367,6 +386,8 @@ class _ScoreBadge extends StatelessWidget {
   }
 }
 
+// Small outlined badge for the nutrition verdict. The icon, label and color
+// are passed in, so one widget covers all three verdicts.
 class _NutritionBadge extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -380,6 +401,8 @@ class _NutritionBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Tinted background and border built from the given color, so the badge
+    // matches whatever color it is given.
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -406,6 +429,8 @@ class _NutritionBadge extends StatelessWidget {
   }
 }
 
+// Small chip showing how many ingredients were substituted, low in stock,
+// or omitted. Same idea as _NutritionBadge, but a little lighter.
 class _AdaptationChip extends StatelessWidget {
   final IconData icon;
   final String label;

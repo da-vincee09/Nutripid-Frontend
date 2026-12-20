@@ -1,5 +1,4 @@
 // ignore_for_file: unnecessary_underscores
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +20,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // Post-frame so the providers are not modified while the widget tree
+    // is still building.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Profile may already be loaded (e.g. from splash), but calling
       // this again is cheap and guarantees Home always has fresh data
@@ -34,12 +35,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // watch (not read) so Home rebuilds when any of these change.
     final profileState = ref.watch(profileControllerProvider);
     final pantryState = ref.watch(pantryControllerProvider);
     final recommendationsState = ref.watch(recommendationControllerProvider);
 
+    // .value is null while loading for the first time, so every use below
+    // falls back to a placeholder instead of crashing.
     final profile = profileState.value;
     final pantryCount = pantryState.value?.length ?? 0;
+    // Home only previews the top 3. "See all" opens the full list.
     final topRecommendations = (recommendationsState.value ?? []).take(3).toList();
 
     return Scaffold(
@@ -67,6 +72,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       body: SafeArea(
         child: RefreshIndicator(
+          // Reload everything on the screen in parallel. Returning the
+          // Future keeps the spinner visible until all three finish.
           onRefresh: () async {
             await Future.wait([
               ref.read(profileControllerProvider.notifier).loadProfile(),
@@ -112,7 +119,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: _SummaryCard(
                       icon: Icons.kitchen_outlined,
                       label: 'Pantry Items',
+                      // Show a dash while loading so it doesn't flash "0".
                       value: pantryState.isLoading ? '—' : '$pantryCount',
+                      // go (not push) because Pantry is a main tab.
                       onTap: () => context.go(AppRoutes.pantry),
                     ),
                   ),
@@ -163,6 +172,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                   TextButton(
+                    // go (not push) because Recommendations is a main tab.
                     onPressed: () => context.go(AppRoutes.recommendations),
                     child: Text(
                       'See all',
@@ -187,10 +197,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
+// Small tappable card for a single stat (budget, pantry count).
 class _SummaryCard extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
+  // Optional: the budget card is display-only, so it has no tap action.
   final VoidCallback? onTap;
 
   const _SummaryCard({
@@ -202,6 +214,8 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Material + InkWell (instead of GestureDetector) gives the tap ripple,
+    // and the matching borderRadius keeps the ripple inside the rounded card.
     return Material(
       color: AppColors.cream,
       borderRadius: BorderRadius.circular(16),
@@ -239,6 +253,7 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
+// Icon + label button used for the quick actions row.
 class _QuickActionCard extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -264,6 +279,7 @@ class _QuickActionCard extends StatelessWidget {
             children: [
               Icon(icon, color: AppColors.burntOrange, size: 22),
               const SizedBox(width: 10),
+              // Expanded so a long label wraps instead of overflowing the row.
               Expanded(
                 child: Text(
                   label,
@@ -282,6 +298,8 @@ class _QuickActionCard extends StatelessWidget {
   }
 }
 
+// Horizontal preview of the top recommended meals, with loading, error
+// and empty states.
 class _RecommendationsPreview extends StatelessWidget {
   final AsyncValue<List<dynamic>> state;
   final List<dynamic> recommendations;
@@ -293,6 +311,7 @@ class _RecommendationsPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Fixed height so the page doesn't jump when the cards load in.
     if (state.isLoading) {
       return const SizedBox(
         height: 140,
@@ -309,6 +328,7 @@ class _RecommendationsPreview extends StatelessWidget {
       );
     }
 
+    // No results usually means the pantry is too empty to match any meal.
     if (recommendations.isEmpty) {
       return _PreviewMessage(
         icon: Icons.lightbulb_outline,
@@ -334,6 +354,7 @@ class _RecommendationsPreview extends StatelessWidget {
                 color: AppColors.cream,
                 borderRadius: BorderRadius.circular(16),
               ),
+              // Clips the image to the card's rounded corners.
               clipBehavior: Clip.antiAlias,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -341,6 +362,8 @@ class _RecommendationsPreview extends StatelessWidget {
                   SizedBox(
                     height: 80,
                     width: double.infinity,
+                    // Same placeholder is used when there is no image URL
+                    // and when the image fails to load.
                     child: meal.imageUrl != null
                         ? Image.network(
                             meal.imageUrl!,
@@ -377,6 +400,8 @@ class _RecommendationsPreview extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
+                        // How much of the meal's ingredients the user
+                        // already has in the pantry.
                         Text(
                           '${rec.displayCoveragePercent} match',
                           style: TextStyle(
@@ -397,6 +422,7 @@ class _RecommendationsPreview extends StatelessWidget {
   }
 }
 
+// Rounded message box for the preview's error and empty states.
 class _PreviewMessage extends StatelessWidget {
   final IconData icon;
   final String text;

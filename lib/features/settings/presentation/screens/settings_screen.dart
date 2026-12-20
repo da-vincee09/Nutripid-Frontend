@@ -7,9 +7,12 @@ import 'package:meal_recommendation_app/core/providers/theme_mode_provider.dart'
 import 'package:meal_recommendation_app/core/widgets/confirm_dialog.dart';
 import 'package:meal_recommendation_app/features/authentication/presentation/providers/auth_provider.dart';
 
+// App settings: theme, community links, and account actions. It only reads
+// providers and keeps no local state, so it is a ConsumerWidget.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
+  // Asks first, then signs out and sends the user to the login screen.
   Future<void> _confirmAndSignOut(BuildContext context, WidgetRef ref) async {
     final confirmed = await showConfirmDialog(
       context,
@@ -18,16 +21,21 @@ class SettingsScreen extends ConsumerWidget {
       confirmLabel: 'Sign Out',
     );
 
+    // Dismissing the dialog may return null, which also counts as "no".
     if (confirmed != true) return;
 
     await ref.read(authControllerProvider.notifier).signOut();
 
+    // The screen may have been closed while signing out.
     if (context.mounted) {
+      // go() replaces the stack, so the back button can't return to the app.
       context.go(AppRoutes.login);
     }
   }
 
-    void _showAbout(BuildContext context) {
+  // Simple info dialog with a short description and the contact email.
+  // The email is selectable so users can copy it.
+  void _showAbout(BuildContext context) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -57,6 +65,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
         actions: [
           TextButton(
+            // Uses dialogContext so only the dialog is closed, not the screen.
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Close'),
           ),
@@ -69,6 +78,8 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final themeMode = ref.watch(themeModeControllerProvider);
+    // Watched so the Sign Out row can show a spinner and disable itself
+    // while the request is running.
     final authState = ref.watch(authControllerProvider);
 
     return Scaffold(
@@ -80,6 +91,8 @@ class SettingsScreen extends ConsumerWidget {
         children: [
           _SectionLabel('Appearance'),
           const SizedBox(height: 8),
+          // Theme picker. The selection comes from the provider, so the
+          // choice is applied app-wide as soon as it changes.
           Card(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -130,6 +143,7 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => context.push(AppRoutes.mySuggestions),
                 ),
                 const Divider(height: 1),
+                // Opens a dialog instead of a new screen.
                 ListTile(
                   leading: const Icon(Icons.info_outline),
                   title: const Text('About Nutripid'),
@@ -145,6 +159,7 @@ class SettingsScreen extends ConsumerWidget {
           Card(
             child: Column(
               children: [
+                // Opens the profile screen, which has the edit mode.
                 ListTile(
                   leading: const Icon(Icons.person_outline),
                   title: const Text('Edit Profile'),
@@ -152,6 +167,9 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => context.push(AppRoutes.profile),
                 ),
                 const Divider(height: 1),
+                // Red to mark it as a destructive action. While signing out,
+                // a spinner replaces the arrow and taps are ignored so the
+                // request can't be sent twice.
                 ListTile(
                   leading: Icon(Icons.logout, color: theme.colorScheme.error),
                   title: Text('Sign Out', style: TextStyle(color: theme.colorScheme.error)),
@@ -175,6 +193,7 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
+// Small orange heading above each group of settings.
 class _SectionLabel extends StatelessWidget {
   final String text;
 
@@ -183,6 +202,7 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
+      // Small left padding lines the text up with the card's content.
       padding: const EdgeInsets.only(left: 4),
       child: Text(
         text,

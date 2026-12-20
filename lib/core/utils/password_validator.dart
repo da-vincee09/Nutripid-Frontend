@@ -13,8 +13,7 @@ class PasswordValidator {
   static const int minLength = 8;
 
   // Defines the accepted symbols and patterns for each character type.
-  static final RegExp _symbol =
-      RegExp(r'''[!@#$%^&*()_+\-=\[\]{};':"\\|<>?,./`~]''');
+  static final RegExp _symbol = RegExp(r'''[!@#$%^&*()_+\-=\[\]{};':"\\|<>?,./`~]''');
   static final RegExp _upper = RegExp(r'[A-Z]');
   static final RegExp _lower = RegExp(r'[a-z]');
   static final RegExp _digit = RegExp(r'[0-9]');

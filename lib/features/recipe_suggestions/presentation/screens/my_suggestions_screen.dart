@@ -7,6 +7,8 @@ import 'package:meal_recommendation_app/core/errors/error_message.dart';
 import 'package:meal_recommendation_app/features/recipe_suggestions/domain/entities/recipe_suggestion.dart';
 import 'package:meal_recommendation_app/features/recipe_suggestions/presentation/providers/recipe_suggestions_provider.dart';
 
+// Lists the suggestions the current user has sent in, with the review status
+// of each. It only reads state, so it is a ConsumerWidget.
 class MySuggestionsScreen extends ConsumerWidget {
   const MySuggestionsScreen({super.key});
 
@@ -21,6 +23,7 @@ class MySuggestionsScreen extends ConsumerWidget {
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
+      // Opens the form for sending a new suggestion.
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(AppRoutes.suggestRecipe),
         backgroundColor: AppColors.burntOrange,
@@ -31,21 +34,27 @@ class MySuggestionsScreen extends ConsumerWidget {
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
+      // One branch per state of the provider: loading, failed, or loaded.
       body: state.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.burntOrange),
         ),
         error: (e, _) => _ErrorState(
           message: friendlyErrorMessage(e),
+          // invalidate() makes the provider fetch again.
           onRetry: () => ref.invalidate(mySuggestionsProvider),
         ),
         data: (items) {
           if (items.isEmpty) return const _EmptyState();
 
+          // Pull down to reload. Returning the future keeps the spinner
+          // visible until the new data arrives.
           return RefreshIndicator(
             color: AppColors.burntOrange,
             onRefresh: () async => ref.refresh(mySuggestionsProvider.future),
             child: ListView.separated(
+              // The large bottom padding keeps the last card from being
+              // hidden behind the floating button.
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
               itemCount: items.length,
               // ignore: unnecessary_underscores
@@ -59,6 +68,8 @@ class MySuggestionsScreen extends ConsumerWidget {
   }
 }
 
+// One suggestion in the list: name, status badge, and the admin's note if
+// there is one.
 class _SuggestionCard extends StatelessWidget {
   final RecipeSuggestion item;
 
@@ -72,9 +83,12 @@ class _SuggestionCard extends StatelessWidget {
         isDark ? AppColors.darkSecondaryText : AppColors.lightSecondaryText;
 
     final status = _statusStyle(item.status, secondary);
+    // An empty or whitespace-only note is treated as no note.
     final note = item.adminNote?.trim();
     final hasNote = note != null && note.isNotEmpty;
 
+    // The shadow sits on an outer Container because the Material below clips
+    // its content, which would cut the shadow off.
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
@@ -113,6 +127,7 @@ class _SuggestionCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 14),
+                  // Name on top, status badge below.
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,6 +148,7 @@ class _SuggestionCard extends StatelessWidget {
                   ),
                 ],
               ),
+              // The note section only appears once the admin has left one.
               if (hasNote) ...[
                 const SizedBox(height: 12),
                 Divider(
@@ -140,6 +156,7 @@ class _SuggestionCard extends StatelessWidget {
                   color: theme.dividerColor.withValues(alpha: 0.6),
                 ),
                 const SizedBox(height: 10),
+                // Bold grey label followed by the note in the normal color.
                 Text.rich(
                   TextSpan(
                     children: [
@@ -167,8 +184,12 @@ class _SuggestionCard extends StatelessWidget {
   }
 }
 
+// Label, color and icon for one status, bundled so the badge gets them
+// together.
 typedef _StatusStyle = ({String label, Color color, IconData icon});
 
+// Maps the status string from the API to how it should look. Anything that
+// is not approved or rejected is shown as pending.
 _StatusStyle _statusStyle(String status, Color neutral) {
   return switch (status) {
     'approved' => (
@@ -197,6 +218,8 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Tinted background and border built from the status color, so each
+    // status gets a matching badge.
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -223,6 +246,7 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
+// Shown when the user has not sent any suggestions yet.
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
@@ -257,6 +281,8 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
+// Shown when loading the list fails. Takes the message and the retry action
+// from the screen, so it has no logic of its own.
 class _ErrorState extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;

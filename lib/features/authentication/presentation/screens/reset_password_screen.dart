@@ -32,6 +32,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       return;
     }
 
+    // Basic format check only. It catches typos before a network call, but
+    // the backend is still the real validator.
     final emailRegex = RegExp(r'^[\w\.\-]+@[\w\-]+\.[\w\.\-]+$');
     if (!emailRegex.hasMatch(email)) {
       context.showSnackBar('Please enter a valid email.', isError: true);
@@ -47,6 +49,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Side effects (snackbars) go in ref.listen, not in the build body,
+    // so they run once per state change and not on every rebuild.
     ref.listen<AsyncValue<void>>(
       authControllerProvider,
       (previous, next) {
@@ -55,6 +59,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             context.showSnackBar(friendlyErrorMessage(error), isError: true);
           },
           data: (_) {
+            // Only show success when we came from loading, i.e. a request
+            // just finished, not on the initial data state.
             if (previous?.isLoading ?? false) {
               context.showSnackBar('Reset link sent! Check your email.');
             }
@@ -87,6 +93,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               ),
               child: SafeArea(
                 top: false,
+                // Scrollable so the form doesn't overflow when the keyboard
+                // opens or on short screens.
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(28, 40, 28, 20),
                   child: Column(
@@ -120,6 +128,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.done,
+                        // "Done" on the keyboard submits the form.
                         onSubmitted: (_) => _sendResetLink(),
                         decoration: InputDecoration(
                           hintText: 'Email Address',
@@ -157,8 +166,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                         width: double.infinity,
                         height: 52,
                         child: ElevatedButton(
-                          onPressed:
-                              authState.isLoading ? null : _sendResetLink,
+                          // Disabled while loading to prevent double submits.
+                          onPressed: authState.isLoading ? null : _sendResetLink,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.olive,
                             foregroundColor: Colors.white,
@@ -195,6 +204,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           // ======================================================
           // FOOD IMAGE (bleeds off the bottom edge)
           // ======================================================
+          // Listed after the card so it is drawn on top of it.
+          // IgnorePointer lets taps pass through to the card underneath.
           Positioned(
             left: 0,
             right: 0,

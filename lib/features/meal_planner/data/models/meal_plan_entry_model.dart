@@ -81,8 +81,7 @@ class MealPlanEntryModel {
 
   // Computed by the server for the planned servings; falls back to a
   // simple multiplication if an older server doesn't send it.
-  double get estimatedCost =>
-      serverEstimatedCost ?? meal.estimatedCost * servings;
+  double get estimatedCost => serverEstimatedCost ?? meal.estimatedCost * servings;
 
   // Converts meal plan entry JSON data into a Dart model.
   factory MealPlanEntryModel.fromJson(Map<String, dynamic> json) {

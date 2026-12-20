@@ -13,13 +13,20 @@ class WeeklyPlanSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final savings = draft.estimatedSavings;
+    // Zero counts as under budget. A negative value means the plan goes over.
     final isUnder = savings >= 0;
+    // Green-ish when under budget, red when over. The bar, the message box
+    // and the icon all use this one color.
     final accent = isUnder ? AppColors.olive : theme.colorScheme.error;
 
+    // Fraction of the budget used. A budget of zero or less would divide by
+    // zero, so it counts as 0. The bar is capped at full, so going over
+    // budget doesn't overflow it.
     final budget = draft.budgetTotal;
     final progress =
         budget <= 0 ? 0.0 : (draft.estimatedCostTotal / budget).clamp(0.0, 1.0);
 
+    // The shadow sits on an outer Container, same as the other cards.
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       decoration: BoxDecoration(
@@ -40,6 +47,7 @@ class WeeklyPlanSummaryCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Cost and budget side by side, in equal-width columns.
               Row(
                 children: [
                   Expanded(
@@ -60,6 +68,7 @@ class WeeklyPlanSummaryCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
+              // How much of the budget the plan uses.
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: LinearProgressIndicator(
@@ -70,6 +79,8 @@ class WeeklyPlanSummaryCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
+              // One-line verdict. The sign is dropped for the "over" case,
+              // since the word already says it is a negative amount.
               Container(
                 width: double.infinity,
                 padding:
@@ -110,6 +121,8 @@ class WeeklyPlanSummaryCard extends StatelessWidget {
   }
 }
 
+// Icon and label over a large value. valueColor is optional, and null keeps
+// the default text color.
 class _Figure extends StatelessWidget {
   final IconData icon;
   final String label;

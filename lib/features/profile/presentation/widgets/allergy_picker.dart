@@ -1,5 +1,4 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +9,7 @@ import 'package:meal_recommendation_app/features/profile/data/allergy_dependenci
 // Quick-pick chips from the server, plus a free-text field so users can add
 // anything that is not listed. Used for allergies and disliked ingredients.
 class AllergyPicker extends ConsumerStatefulWidget {
+  // The parent form owns the selection. This widget only reports changes.
   final Set<String> selected;
   final ValueChanged<Set<String>> onChanged;
   final InputDecoration inputDecoration;
@@ -31,7 +31,9 @@ class AllergyPicker extends ConsumerStatefulWidget {
 
 class _AllergyPickerState extends ConsumerState<AllergyPicker> {
   final TextEditingController _controller = TextEditingController();
+  // Delays the server search until the user pauses typing.
   Timer? _debounce;
+  // Latest search result, or null when there is nothing to show.
   AllergySearchResult? _result;
 
   @override
@@ -41,6 +43,7 @@ class _AllergyPickerState extends ConsumerState<AllergyPicker> {
     super.dispose();
   }
 
+  // Comparisons ignore case, so "Peanut" and "peanut" count as the same entry.
   bool _isSelected(String value) {
     final lower = value.toLowerCase();
     return widget.selected.any((s) => s.toLowerCase() == lower);
@@ -61,7 +64,9 @@ class _AllergyPickerState extends ConsumerState<AllergyPicker> {
     }
   }
 
+  // Adds a typed or suggested value, then resets the input and suggestions.
   void _addTyped(String raw) {
+    // Trims and collapses repeated spaces before saving.
     final value = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (value.isEmpty) return;
 
@@ -74,6 +79,7 @@ class _AllergyPickerState extends ConsumerState<AllergyPicker> {
     setState(() => _result = null);
   }
 
+  // Searches the server 300 ms after the user stops typing.
   void _onTextChanged(String text) {
     _debounce?.cancel();
     final query = text.trim();
@@ -88,6 +94,8 @@ class _AllergyPickerState extends ConsumerState<AllergyPicker> {
         widget.forDislikes ? dislikeSearchProvider : allergySearchProvider,
       );
       final result = await search(query);
+      // Drops the result if the screen closed or the user kept typing
+      // while the request was running.
       if (!mounted || _controller.text.trim() != query) return;
       setState(() => _result = result);
     });
@@ -98,14 +106,17 @@ class _AllergyPickerState extends ConsumerState<AllergyPicker> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    // Uses the built-in list until the server options load, or if they fail.
     final fallback = widget.forDislikes
         ? ProfileOptions.dislikedIngredients
         : ProfileOptions.foodAllergies;
+   
     final options = ref
         .watch(widget.forDislikes
             ? dislikeOptionsProvider
             : allergyOptionsProvider)
         .maybeWhen(data: (data) => data, orElse: () => fallback);
+    
     final optionKeys = options.map((o) => o.toLowerCase()).toSet();
 
     // Selected entries that are not in the quick-pick list.
@@ -113,11 +124,16 @@ class _AllergyPickerState extends ConsumerState<AllergyPicker> {
         .where((s) => !optionKeys.contains(s.toLowerCase()))
         .toList()
       ..sort();
-
+    
+    // Hides suggestions the user has already picked.
     final result = _result;
+    
     final suggestions = (result?.suggestions ?? const <String>[])
         .where((s) => !_isSelected(s))
         .toList();
+    
+    // True when the search found nothing at all, meaning no meal in the
+    // app contains this ingredient.
     final showNoMatchHint = result != null &&
         result.suggestions.isEmpty &&
         result.matchedIngredients == 0;
@@ -125,6 +141,7 @@ class _AllergyPickerState extends ConsumerState<AllergyPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Quick-pick chips first, then the user's own entries as removable chips.
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -167,6 +184,7 @@ class _AllergyPickerState extends ConsumerState<AllergyPicker> {
           ],
         ),
         const SizedBox(height: 12),
+        // Free-text entry. Enter or the + button adds the value.
         TextField(
           controller: _controller,
           textInputAction: TextInputAction.done,
@@ -183,6 +201,7 @@ class _AllergyPickerState extends ConsumerState<AllergyPicker> {
             ),
           ),
         ),
+        // Server suggestions for what the user is typing. Tapping one adds it.
         if (suggestions.isNotEmpty) ...[
           const SizedBox(height: 8),
           Wrap(
@@ -197,6 +216,7 @@ class _AllergyPickerState extends ConsumerState<AllergyPicker> {
             ],
           ),
         ],
+        // The entry can still be saved, it just won't filter any meals yet.
         if (showNoMatchHint)
           Container(
             width: double.infinity,

@@ -19,6 +19,7 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  // Switches the same screen between read-only view and the edit form.
   bool _isEditing = false;
 
   Future<void> _handleUpdate(ProfileFormData data) async {
@@ -37,9 +38,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final success =
         await ref.read(profileControllerProvider.notifier).updateProfile(request);
 
+    // The screen may have been closed while the request was running.
     if (!mounted) return;
 
     if (success) {
+      // The photo is uploaded separately, and only after the profile
+      // fields have saved.
       if (data.profileImageFile != null) {
         final imageSuccess = await ref
             .read(profileControllerProvider.notifier)
@@ -55,6 +59,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
       if (mounted) {
         context.showSnackBar('Profile updated!');
+        // Back to the read-only view.
         setState(() => _isEditing = false);
       }
     }
@@ -62,6 +67,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     // error handler already in build().
   }
 
+  // Asks before leaving edit mode, so a stray tap on X doesn't throw away
+  // the user's changes.
   Future<void> _handleCancelEdit(BuildContext context) async {
     final shouldDiscard = await showDialog<bool>(
       context: context,
@@ -84,6 +91,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
 
+    // Dismissing the dialog returns null, which also counts as "keep".
     if (shouldDiscard == true && mounted) {
       setState(() => _isEditing = false);
     }
@@ -91,6 +99,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Shows an error snackbar whenever the profile state turns into an
+    // error. This covers a failed save, since _handleUpdate doesn't
+    // show its own message for that.
     ref.listen<AsyncValue<ProfileModel?>>(profileControllerProvider, (previous, next) {
       next.whenOrNull(
         error: (error, _) {
@@ -112,22 +123,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         title: Text(_isEditing ? 'Edit Profile' : 'Profile'),
         backgroundColor: Colors.transparent,
         elevation: 0,
-       leading: _isEditing
-        ? IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () => _handleCancelEdit(context),
-          )
-        : null,
-          actions: [
-          if (!_isEditing) ...[
-            IconButton(
-              icon: const Icon(Icons.settings_outlined),
-              onPressed: () => context.push(AppRoutes.settings),
-            ),
-            IconButton(
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => setState(() => _isEditing = true),
-            ),
+        // While editing, the back arrow is replaced by an X that asks to
+        // discard changes. Otherwise the default back button is used.
+        leading: _isEditing
+          ? IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => _handleCancelEdit(context),
+            )
+          : null,
+            // Settings and edit buttons are hidden while editing.
+            actions: [
+            if (!_isEditing) ...[
+              IconButton(
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => context.push(AppRoutes.settings),
+              ),
+              IconButton(
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => setState(() => _isEditing = true),
+              ),
           ],
         ],
       ),
@@ -141,6 +155,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             }
 
             if (_isEditing) {
+              // The same form is used on the profile setup screen. Here
+              // it is prefilled with the current profile.
               return SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                 child: ProfileForm(
@@ -178,6 +194,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 }
 
+// Read-only view of the profile.
 class _ProfileView extends StatelessWidget {
   final ProfileModel profile;
 
@@ -191,6 +208,7 @@ class _ProfileView extends StatelessWidget {
     return '${months[date.month - 1]} ${date.day}, ${date.year}';
   }
 
+  // One label + value pair.
   Widget _row(BuildContext context, String label, String value) {
     final theme = Theme.of(context);
     return Padding(
@@ -212,6 +230,7 @@ class _ProfileView extends StatelessWidget {
     );
   }
 
+  // A label followed by chips, used for allergies and disliked ingredients.
   Widget _chipList(BuildContext context, String label, List<String> values) {
     final theme = Theme.of(context);
     return Padding(
@@ -227,6 +246,7 @@ class _ProfileView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
+          // An empty list shows "None" instead of leaving a blank gap.
           values.isEmpty
               ? Text('None', style: theme.textTheme.bodyMedium)
               : Wrap(
@@ -260,6 +280,7 @@ class _ProfileView extends StatelessWidget {
               backgroundImage: profile.profileImageUrl != null
                   ? NetworkImage(profile.profileImageUrl!)
                   : null,
+              // No photo: show the first letter of the first name instead.
               child: profile.profileImageUrl == null
                   ? Text(
                       profile.firstName.isNotEmpty
@@ -279,6 +300,7 @@ class _ProfileView extends StatelessWidget {
           _row(context, 'Date of Birth', _formatDate(profile.dateOfBirth)),
           _row(context, 'Sex', profile.sex),
           _row(context, 'Budget Per Meal', formatPeso(profile.budgetPerMeal)),
+          // Stored values are converted to readable labels for display.
           _row(context, 'Cooking Skill Level', ProfileOptions.skillLabel(profile.cookingSkillLevel)),
           _row(context, 'Physical Activity Level', ProfileOptions.activityLabel(profile.physicalActivityLevel)),
           _chipList(

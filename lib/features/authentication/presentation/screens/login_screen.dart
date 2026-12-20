@@ -53,20 +53,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
 
+    // Navigation is not done here. The ref.listen in build() reacts
+    // to the auth state change once signIn() finishes.
     await ref.read(authControllerProvider.notifier).signIn(
           email: email,
           password: password,
         );
   }
 
-  /// Runs right after a successful signIn(). Auth success alone isn't
-  /// enough to know where to route — we still need to know whether this
-  /// user has completed profile setup, same as the splash-screen check.
-  /// Without this, a user who signed up but never finished Setup would
-  /// get dropped on Home instead of being sent back to finish it.
+  // Runs right after a successful signIn(). Auth success alone isn't
+  // enough to know where to route — we still need to know whether this
+  // user has completed profile setup, same as the splash-screen check.
+  // Without this, a user who signed up but never finished Setup would
+  // get dropped on Home instead of being sent back to finish it.
   Future<void> _handlePostLogin() async {
     await ref.read(profileControllerProvider.notifier).loadProfile();
 
+    // The screen may have been closed while the profile was loading.
     if (!mounted) return;
 
     final profileState = ref.read(profileControllerProvider);
@@ -74,6 +77,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     profileState.when(
       data: (profile) {
         context.showSnackBar('Login successful!');
+        // No profile yet means the user never finished setup.
         if (profile == null) {
           context.go(AppRoutes.profileSetup);
         } else {
@@ -92,6 +96,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Side effects (snackbars, navigation) go in ref.listen, not in the
+    // build body, so they run once per state change and not on every rebuild.
     ref.listen<AsyncValue<void>>(
       authControllerProvider,
       (previous, next) {
@@ -103,6 +109,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             );
           },
           data: (_) {
+            // Only continue when we came from loading, i.e. a real sign-in
+            // just finished. Otherwise any initial data state would
+            // trigger a redirect.
             if (previous?.isLoading ?? false) {
               _handlePostLogin();
             }
@@ -232,6 +241,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     topRight: Radius.circular(36),
                   ),
                 ),
+                // Scrollable so the form doesn't overflow when the keyboard
+                // opens or on short screens.
                 child: SingleChildScrollView(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,6 +319,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         textInputAction: TextInputAction.done,
                         focusNode: _passwordFocusNode,
                         onSubmitted: (_) => _login(),
+                        // "Done" on the keyboard submits the form.
                         decoration: InputDecoration(
                           hintText: 'Password',
 
@@ -369,7 +381,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         alignment: Alignment.centerRight,
                         child: TextButton(
                           onPressed: () {
-                           context.push(AppRoutes.resetPassword);
+                            // push (not go) keeps Login in the stack so the
+                            // user can come back with the back button.
+                            context.push(AppRoutes.resetPassword);
                           },
                           style: TextButton.styleFrom(
                             padding: EdgeInsets.zero,

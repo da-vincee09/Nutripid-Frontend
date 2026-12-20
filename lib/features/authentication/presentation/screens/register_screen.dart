@@ -11,7 +11,6 @@ import 'package:meal_recommendation_app/features/authentication/presentation/pro
 import 'package:meal_recommendation_app/features/profile/presentation/providers/profile_provider.dart';
 import 'package:meal_recommendation_app/core/errors/error_message.dart';
 
-
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
@@ -44,6 +43,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   void dispose() {
+    // Remove the listener before disposing the node it is attached to.
     _passwordFocusNode.removeListener(_onPasswordFocusChanged);
     _emailController.dispose();
     _passwordController.dispose();
@@ -70,6 +70,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
 
+    // Validate on submit too, not only in the live checklist, so a weak
+    // password can never reach the backend.
     final unmet = PasswordValidator.unmetLabels(password);
     if (unmet.isNotEmpty) {
       context.showSnackBar(
@@ -84,21 +86,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
 
+    // Navigation is not done here. The ref.listen in build() reacts
+    // to the auth state change once signUp() finishes.
     await ref.read(authControllerProvider.notifier).signUp(
-          email: email,
-          password: password,
-        );
+      email: email,
+      password: password,
+    );
   }
 
-  /// Runs right after a successful signUp(). A brand-new account will
-  /// always be missing a profile (loadProfile() -> 404 -> AsyncData(null)),
-  /// so in practice this always routes to ProfileSetupScreen — but we still
-  /// go through the same check as Login/Splash rather than hardcoding that
-  /// assumption, in case the backend is ever changed to auto-create a
-  /// default profile row on signup.
+  // Runs right after a successful signUp(). A brand-new account will
+  // always be missing a profile (loadProfile() -> 404 -> AsyncData(null)),
+  // so in practice this always routes to ProfileSetupScreen — but we still
+  // go through the same check as Login/Splash rather than hardcoding that
+  // assumption, in case the backend is ever changed to auto-create a
+  // default profile row on signup.
   Future<void> _handlePostRegister() async {
     await ref.read(profileControllerProvider.notifier).loadProfile();
 
+    // The screen may have been closed while the profile was loading.
     if (!mounted) return;
 
     final profileState = ref.read(profileControllerProvider);
@@ -122,6 +127,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     );
   }
 
+  // Shared pill-style decoration so all three fields stay consistent.
   InputDecoration _fieldDecoration({
     required String hint,
     required bool isDark,
@@ -157,6 +163,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Side effects (snackbars, navigation) go in ref.listen, not in the
+    // build body, so they run once per state change and not on every rebuild.
     ref.listen<AsyncValue<void>>(
       authControllerProvider,
       (previous, next) {
@@ -165,6 +173,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             context.showSnackBar(friendlyErrorMessage(error), isError: true);
           },
           data: (_) {
+            // Only continue when we came from loading, i.e. a real sign-up
+            // just finished. Otherwise any initial data state would
+            // trigger a redirect.
             if (previous?.isLoading ?? false) {
               _handlePostRegister();
             }
@@ -191,6 +202,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final heroHeight = constraints.maxHeight;
+                  // Sizes are relative to the hero height so the layout
+                  // scales on different screens.
                   final circleSize = heroHeight * 0.75;
 
                   return Stack(
@@ -284,6 +297,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     topRight: Radius.circular(36),
                   ),
                 ),
+                // Scrollable so the form doesn't overflow when the keyboard
+                // opens or the checklist expands.
                 child: SingleChildScrollView(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -304,6 +319,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
+                        // "Next" on the keyboard jumps to the password field.
                         onSubmitted: (_) => FocusScope.of(context)
                             .requestFocus(_passwordFocusNode),
                         decoration: _fieldDecoration(
@@ -342,11 +358,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                       // Live password requirements checklist — visible while
                       // the password field is focused or has text in it.
+                      // The builder only listens to the text controller, so
+                      // focus changes rely on the setState in
+                      // _onPasswordFocusChanged to re-run this.
                       ValueListenableBuilder<TextEditingValue>(
                         valueListenable: _passwordController,
                         builder: (context, value, _) {
-                          final show = _passwordFocusNode.hasFocus ||
-                              value.text.isNotEmpty;
+                          final show = _passwordFocusNode.hasFocus || value.text.isNotEmpty;
+                          // AnimatedSize smoothly grows/shrinks the card
+                          // instead of the fields below jumping.
                           return AnimatedSize(
                             duration: const Duration(milliseconds: 200),
                             alignment: Alignment.topCenter,
@@ -365,6 +385,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         focusNode: _confirmPasswordFocusNode,
                         obscureText: _obscureConfirmPassword,
                         textInputAction: TextInputAction.done,
+                        // "Done" on the keyboard submits the form.
                         onSubmitted: (_) => _register(),
                         decoration: _fieldDecoration(
                           hint: 'Confirm Password',
@@ -392,6 +413,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         width: double.infinity,
                         height: 52,
                         child: ElevatedButton(
+                          // Disabled while loading to prevent double submits.
                           onPressed: authState.isLoading ? null : _register,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.burntOrange,
@@ -441,6 +463,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   color: AppColors.olive,
                                   fontWeight: FontWeight.w700,
                                 ),
+                                // Makes just this part of the text tappable.
                                 recognizer: TapGestureRecognizer()
                                   ..onTap = () {
                                     context.push(AppRoutes.login);

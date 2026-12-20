@@ -22,6 +22,8 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
   @override
   void initState() {
     super.initState();
+    // Post-frame so the provider is not modified while the widget tree is
+    // still building.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(pantryControllerProvider.notifier).loadItems();
     });
@@ -33,8 +35,11 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
       builder: (_) => const AddPantryItemDialog(),
     );
 
+    // The user cancelled the dialog.
     if (result == null) return;
 
+    // The controller returns true/false so the screen decides which
+    // message to show.
     final success = await ref.read(pantryControllerProvider.notifier).addItem(
           PantryItemCreateRequest(
             ingredient: result.ingredient,
@@ -43,8 +48,10 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
           ),
         );
 
+    // The screen may have been closed while the request was running.
     if (!mounted) return;
 
+    // bottomMargin keeps the snackbar above the floating + button.
     if (success) {
       context.showSuccessSnackBar('${formatIngredientName(result.ingredient)} added to pantry', bottomMargin: 88);
     } else {
@@ -52,7 +59,8 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     }
   }
 
-   Future<void> _openEditDialog(PantryItemModel item) async {
+  // Same dialog as add, but given an existing item it opens prefilled.
+  Future<void> _openEditDialog(PantryItemModel item) async {
     final result = await showDialog<PantryItemFormResult>(
       context: context,
       builder: (_) => AddPantryItemDialog(item: item),
@@ -95,6 +103,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
+            // Red text so the destructive action stands out.
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.error,
             ),
@@ -104,6 +113,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
       ),
     );
 
+    // Dismissing the dialog returns null, which also counts as "no".
     if (confirmed != true) return;
 
     final success =
@@ -120,6 +130,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
   
   @override
   Widget build(BuildContext context) {
+    // watch (not read) so the screen rebuilds when the pantry changes.
     final state = ref.watch(pantryControllerProvider);
 
     return Scaffold(
@@ -135,6 +146,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
         foregroundColor: Colors.white,
         child: const Icon(Icons.add),
       ),
+      // AsyncValue.when forces us to handle loading, error and data states.
       body: state.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.burntOrange),
@@ -150,6 +162,8 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
 
           return RefreshIndicator(
             color: AppColors.burntOrange,
+            // Returning the Future keeps the spinner visible until the
+            // reload finishes.
             onRefresh: () =>
                 ref.read(pantryControllerProvider.notifier).loadItems(),
             child: ListView.separated(
@@ -158,6 +172,8 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
               separatorBuilder: (context, index) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final item = items[index];
+                // The card only reports taps. The screen owns the dialogs
+                // and the API calls.
                 return PantryItemCard(
                   item: item,
                   onEdit: () => _openEditDialog(item),
@@ -172,6 +188,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
   }
 }
 
+// Shown when the pantry has no items. Explains why adding some helps.
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
@@ -207,6 +224,7 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
+// Shown when loading fails, with a retry button.
 class _ErrorState extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;

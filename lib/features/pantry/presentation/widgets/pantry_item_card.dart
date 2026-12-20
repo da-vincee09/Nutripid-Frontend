@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:meal_recommendation_app/app/colors.dart';
 import 'package:meal_recommendation_app/features/pantry/data/models/pantry_item_model.dart';
 
+// One row in the pantry list. It only displays the item and reports taps.
+// The screen owns the dialogs and API calls.
 class PantryItemCard extends StatelessWidget {
   final PantryItemModel item;
   final VoidCallback onEdit;
@@ -21,6 +23,7 @@ class PantryItemCard extends StatelessWidget {
     return Material(
       color: theme.cardTheme.color,
       borderRadius: BorderRadius.circular(18),
+      // Clips children to the rounded corners.
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -40,6 +43,8 @@ class PantryItemCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 14),
+            // Expanded so a long name is cut off with "..." instead of
+            // pushing the buttons off screen.
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -64,6 +69,7 @@ class PantryItemCard extends StatelessWidget {
               onPressed: onEdit,
               tooltip: 'Edit',
             ),
+            // Red to mark the destructive action.
             IconButton(
               icon: const Icon(Icons.delete_outline),
               color: theme.colorScheme.error,

@@ -17,14 +17,20 @@ class _MealsScreenState extends ConsumerState<MealsScreen> {
   @override
   void initState() {
     super.initState();
+    // Post-frame so the providers are not modified while the widget tree
+    // is still building.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(mealControllerProvider.notifier).loadMeals();
+      // Favorites are loaded too so each meal card can show whether it
+      // is already saved.
       ref.read(favoritesControllerProvider.notifier).loadFavorites();
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    // state tracks loading/error of the fetch. filteredMeals is the list
+    // after the search query is applied.
     final state = ref.watch(mealControllerProvider);
     final filteredMeals = ref.watch(filteredMealsProvider);
 
@@ -44,6 +50,9 @@ class _MealsScreenState extends ConsumerState<MealsScreen> {
                 hintText: 'Search meals or ingredients...',
                 prefixIcon: Icon(Icons.search),
               ),
+              // The query lives in a provider, and filteredMealsProvider
+              // reacts to it, so filtering happens on the device without
+              // another API call.
               onChanged: (value) =>
                   ref.read(mealSearchQueryProvider.notifier).state = value,
             ),
@@ -56,12 +65,16 @@ class _MealsScreenState extends ConsumerState<MealsScreen> {
                 onRetry: () =>
                     ref.read(mealControllerProvider.notifier).loadMeals(),
               ),
+              // The list comes from filteredMeals, not from `data`, so the
+              // data value itself is not used here.
               data: (_) {
                 if (filteredMeals.isEmpty) {
                   return const _EmptyState();
                 }
 
                 return RefreshIndicator(
+                  // Returning the Future keeps the spinner visible until
+                  // the reload finishes.
                   onRefresh: () =>
                       ref.read(mealControllerProvider.notifier).loadMeals(),
                   child: ListView.separated(
@@ -73,6 +86,7 @@ class _MealsScreenState extends ConsumerState<MealsScreen> {
                       final meal = filteredMeals[index];
                       return MealCard(
                         meal: meal,
+                        // push (not go) so the back button returns here.
                         onTap: () => context.push('/meals/${meal.id}'),
                       );
                     },
@@ -87,6 +101,7 @@ class _MealsScreenState extends ConsumerState<MealsScreen> {
   }
 }
 
+// Shown when no meal matches the search, or there are no meals at all.
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
@@ -119,6 +134,7 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
+// Shown when loading fails, with a retry button.
 class _ErrorState extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;

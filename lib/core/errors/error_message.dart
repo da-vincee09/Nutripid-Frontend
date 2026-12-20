@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:meal_recommendation_app/core/errors/api_exception.dart';
@@ -10,8 +9,8 @@ const _genericMessage = 'Something went wrong. Please try again.';
 const _networkMessage =
     'Could not reach the server. Check your internet connection and try again.';
 
-/// Turns any error into short, plain text that is safe to show to users.
-/// The technical details are printed to the debug console only.
+// Turns any error into short, plain text that is safe to show to users.
+// The technical details are printed to the debug console only.
 String friendlyErrorMessage(Object error) {
   if (kDebugMode) debugPrint('Error caught: $error');
 

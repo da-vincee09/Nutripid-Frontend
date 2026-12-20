@@ -1,5 +1,4 @@
 import 'dart:io';
-
 import 'package:dio/dio.dart';
 import 'package:meal_recommendation_app/core/errors/api_exception.dart';
 import 'package:meal_recommendation_app/core/networks/api_constants.dart';

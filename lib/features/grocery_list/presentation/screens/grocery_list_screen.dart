@@ -8,9 +8,9 @@ import 'package:meal_recommendation_app/core/errors/error_message.dart';
 
 
 class GroceryListScreen extends ConsumerStatefulWidget {
-  /// Both optional — omit both to let the backend default to the
-  /// current Monday–Sunday week. When launched from the meal planner,
-  /// pass the currently-viewed week so the list matches what's on screen.
+  // Both optional — omit both to let the backend default to the
+  // current Monday–Sunday week. When launched from the meal planner,
+  // pass the currently-viewed week so the list matches what's on screen.
   final DateTime? startDate;
   final DateTime? endDate;
 
@@ -21,29 +21,37 @@ class GroceryListScreen extends ConsumerStatefulWidget {
 }
 
 class _GroceryListScreenState extends ConsumerState<GroceryListScreen> {
+  // Ingredients the user has ticked off. Kept locally and saved to storage
+  // so the checks survive closing the app.
   final Set<String> _checkedIngredients = {};
 
   @override
   void initState() {
     super.initState();
+    // Post-frame so the provider is not modified while the widget tree is
+    // still building.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       ref.read(groceryListControllerProvider.notifier).loadGroceryList(
             startDate: widget.startDate,
             endDate: widget.endDate,
           );
 
+      // Restore the saved checks for this week.
       final saved = await GroceryChecklistStorage.load(_effectiveStartDate());
+      // The screen may have been closed while loading from storage.
       if (mounted) setState(() => _checkedIngredients.addAll(saved));
     });
   }
 
-  /// Mirrors the backend's default: Monday of the current week.
-  /// Used as the persistence key when no explicit startDate was passed
-  /// in (i.e. the screen is showing the backend's default "this week").
+  // Mirrors the backend's default: Monday of the current week.
+  // Used as the persistence key when no explicit startDate was passed
+  // in (i.e. the screen is showing the backend's default "this week").
   DateTime _effectiveStartDate() {
     if (widget.startDate != null) return widget.startDate!;
     final now = DateTime.now();
+    // Strip the time so the same week always gives the same key.
     final today = DateTime(now.year, now.month, now.day);
+    // weekday: Monday = 1, so this steps back to Monday.
     return today.subtract(Duration(days: today.weekday - 1));
   }
 
@@ -64,6 +72,7 @@ class _GroceryListScreenState extends ConsumerState<GroceryListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // watch (not read) so the screen rebuilds when the list changes.
     final state = ref.watch(groceryListControllerProvider);
     final theme = Theme.of(context);
 
@@ -74,6 +83,7 @@ class _GroceryListScreenState extends ConsumerState<GroceryListScreen> {
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
+      // AsyncValue.when forces us to handle loading, error and data states
       body: state.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.burntOrange),
@@ -83,10 +93,13 @@ class _GroceryListScreenState extends ConsumerState<GroceryListScreen> {
           onRetry: _reload,
         ),
         data: (list) {
+          // A null list and an empty list are both "nothing to buy".
           if (list == null || list.items.isEmpty) {
             return const _EmptyState();
           }
 
+          // Count only items that are still in the list, so old checks for
+          // removed ingredients don't inflate the number.
           final checkedCount = list.items
               .where((i) => _checkedIngredients.contains(i.ingredient))
               .length;
@@ -115,6 +128,8 @@ class _GroceryListScreenState extends ConsumerState<GroceryListScreen> {
                     ),
                   ],
                 ),
+                // The backend may not return a cost estimate, so only show
+                // the total when it exists.
                 if (list.displayTotalEstimatedCost != null) ...[
                   const SizedBox(height: 4),
                   Align(
@@ -159,6 +174,7 @@ class _GroceryListScreenState extends ConsumerState<GroceryListScreen> {
   }
 }
 
+// Shown when there is nothing to buy for the selected week.
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
@@ -191,6 +207,7 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
+// Shown when loading fails, with a retry button.
 class _ErrorState extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;

@@ -208,12 +208,17 @@ class NutritionAdequacyModel {
     return '$servings $servingUnit + $cupText $cupUnit rice';
   }
 
+  // Short summary for logs and debugging. Only the main verdict fields
+  // are printed, not the whole model.
   @override
   String toString() =>
       'NutritionAdequacyModel(caloricAdequacy: $caloricAdequacy, '
       'plateCaloricAdequacy: $plateCaloricAdequacy, '
       'nutritionallyAdequate: $nutritionallyAdequate, plateAdequate: $plateAdequate)';
 
+  // Value equality: two models with the same data count as equal, even if
+  // they are different objects. Riverpod relies on this to decide whether
+  // listeners need to rebuild after a reload.
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
@@ -229,6 +234,8 @@ class NutritionAdequacyModel {
         other.isStaple == isStaple;
   }
 
+  // Must use the same fields as == above. Equal objects have to produce the
+  // same hash code, or Sets and Maps can behave incorrectly.
   @override
   int get hashCode => Object.hash(
         caloricAdequacy,
@@ -240,5 +247,5 @@ class NutritionAdequacyModel {
         plateKcalMin,
         plateKcalMax,
         isStaple,
-      );
+  );
 }

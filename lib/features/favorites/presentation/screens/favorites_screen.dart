@@ -16,6 +16,8 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
   @override
   void initState() {
     super.initState();
+    // Post-frame so the provider is not modified while the widget tree is
+    // still building. This fetches fresh favorites every time the screen opens.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(favoritesControllerProvider.notifier).loadFavorites();
     });
@@ -23,12 +25,14 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // watch (not read) so the screen rebuilds when the favorites change.
     final state = ref.watch(favoritesControllerProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Favorites', style: TextStyle(fontWeight: FontWeight.w700)),
       ),
+      // AsyncValue.when forces us to handle loading, error and data states.
       body: state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(child: Text('Failed to load favorites: $error')),
@@ -38,6 +42,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
           }
 
           return RefreshIndicator(
+            // Pull-to-refresh reuses the same load method as initState.
             onRefresh: () => ref.read(favoritesControllerProvider.notifier).loadFavorites(),
             child: ListView.separated(
               padding: const EdgeInsets.all(16),
@@ -48,6 +53,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                 final favorite = favorites[index];
                 return FavoriteMealCard(
                   favorite: favorite,
+                  // push (not go) so the back button returns to Favorites.
                   onTap: () => context.push(AppRoutes.mealDetail(favorite.meal.id)),
                 );
               },
@@ -59,6 +65,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
   }
 }
 
+// Shown when the user has no saved meals yet.
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 

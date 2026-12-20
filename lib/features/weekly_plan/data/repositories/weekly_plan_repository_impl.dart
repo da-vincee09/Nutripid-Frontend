@@ -3,6 +3,8 @@ import 'package:meal_recommendation_app/features/weekly_plan/data/models/weekly_
 import 'package:meal_recommendation_app/features/weekly_plan/data/models/weekly_plan_request.dart';
 import 'package:meal_recommendation_app/features/weekly_plan/domain/repositories/weekly_plan_repository.dart';
 
+// Implements the repository contract from the domain layer by delegating to
+// the remote datasource. There is no caching or extra logic here yet.
 class WeeklyPlanRepositoryImpl implements WeeklyPlanRepository {
   final WeeklyPlanRemoteDatasource datasource;
 

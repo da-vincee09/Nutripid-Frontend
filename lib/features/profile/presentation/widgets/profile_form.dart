@@ -8,6 +8,8 @@ import 'package:meal_recommendation_app/core/extensions/context_extension.dart';
 import 'package:meal_recommendation_app/features/profile/data/models/profile_model.dart';
 import 'package:meal_recommendation_app/features/profile/presentation/widgets/allergy_picker.dart';
 
+// Validated values handed to the parent screen when the form is submitted.
+// The screen turns this into a create or update request.
 class ProfileFormData {
   final String firstName;
   final String lastName;
@@ -18,6 +20,7 @@ class ProfileFormData {
   final String physicalActivityLevel;
   final List<String> foodAllergies;
   final List<String> dislikedIngredients;
+  // Only set if the user picked a new photo during this session.
   final File? profileImageFile;
 
   const ProfileFormData({
@@ -34,9 +37,14 @@ class ProfileFormData {
   });
 }
 
+// Shared profile form. Used for first-time setup (empty) and for editing
+// (prefilled through initialProfile). The form only validates and collects
+// input. Saving is left to the parent through onSubmit.
 class ProfileForm extends StatefulWidget {
+  // null on the setup screen, the current profile on the edit screen.
   final ProfileModel? initialProfile;
   final String submitLabel;
+  // Disables the submit button and shows a spinner while the parent saves.
   final bool isLoading;
   final Future<void> Function(ProfileFormData data) onSubmit;
 
@@ -57,6 +65,8 @@ class _ProfileFormState extends State<ProfileForm> {
   late final TextEditingController _lastNameController;
   late final TextEditingController _budgetPerMealController;
 
+  // Chip and date selections are null until the user picks one. Submit
+  // checks for this.
   DateTime? _dateOfBirth;
   String? _sex;
   String? _cookingSkillLevel;
@@ -64,10 +74,12 @@ class _ProfileFormState extends State<ProfileForm> {
   late Set<String> _selectedAllergies;
   late Set<String> _selectedDislikedIngredients;
 
+  // Newly picked photo. null means keep the existing one (if any).
   File? _pickedImage;
 
   Future<void> _pickImage() async {
     final picker = ImagePicker();
+    // Resized and compressed before upload to keep the file small.
     final picked = await picker.pickImage(
       source: ImageSource.gallery,
       maxWidth: 1024,
@@ -84,6 +96,8 @@ class _ProfileFormState extends State<ProfileForm> {
 
     final p = widget.initialProfile;
 
+    // Prefills every field from the existing profile, or leaves it empty
+    // when there is none.
     _firstNameController = TextEditingController(text: p?.firstName ?? '');
     _lastNameController = TextEditingController(text: p?.lastName ?? '');
     _budgetPerMealController = TextEditingController(
@@ -92,6 +106,7 @@ class _ProfileFormState extends State<ProfileForm> {
 
     _dateOfBirth = p?.dateOfBirth;
     _sex = p?.sex;
+    // Lowercased so it matches the option values in ProfileOptions.
     _cookingSkillLevel = p?.cookingSkillLevel.toLowerCase();
     _physicalActivityLevel = p?.physicalActivityLevel;
     _selectedAllergies = p?.foodAllergies.map((e) => e.allergy).toSet() ?? {};
@@ -119,6 +134,7 @@ class _ProfileFormState extends State<ProfileForm> {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
+      // Opens on the current selection, or 18 years ago for a new user.
       initialDate: _dateOfBirth ?? DateTime(now.year - 18, now.month, now.day),
       firstDate: DateTime(1900),
       lastDate: now,
@@ -129,6 +145,7 @@ class _ProfileFormState extends State<ProfileForm> {
     }
   }
 
+  // Shared pill-shaped style for all text fields in the form.
   InputDecoration _fieldDecoration(String hint, {Widget? prefixIcon, String? prefixText}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -169,6 +186,7 @@ class _ProfileFormState extends State<ProfileForm> {
     );
   }
 
+  // Small info box shown under a chip row to explain the selected option.
   Widget _hintBox(String text) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -206,6 +224,8 @@ class _ProfileFormState extends State<ProfileForm> {
     );
   }
 
+  // Single-select chips. The stored value stays as is, and labelBuilder only
+  // changes what the user sees (for example "beginner" to "Beginner").
   Widget _choiceChipRow({
     required List<String> options,
     required String? selected,
@@ -236,7 +256,10 @@ class _ProfileFormState extends State<ProfileForm> {
     );
   }
 
+  // Validates the fields in order and stops at the first problem, showing
+  // one snackbar. Only a fully valid form reaches onSubmit.
   void _submit() {
+    // Closes the keyboard so the snackbar isn't hidden behind it.
     FocusScope.of(context).unfocus();
 
     final firstName = _firstNameController.text.trim();
@@ -269,6 +292,7 @@ class _ProfileFormState extends State<ProfileForm> {
       return;
     }
 
+    // tryParse returns null for text that isn't a number.
     final budgetPerMeal = double.tryParse(budgetText);
     if (budgetPerMeal == null || budgetPerMeal <= 0) {
       context.showSnackBar(
@@ -294,6 +318,8 @@ class _ProfileFormState extends State<ProfileForm> {
       return;
     }
 
+    // The "!" is safe here because every nullable value was checked above.
+    // Allergies and dislikes are optional, so they may be empty.
     widget.onSubmit(
       ProfileFormData(
         firstName: firstName,
@@ -320,6 +346,8 @@ class _ProfileFormState extends State<ProfileForm> {
       children: [
         _sectionTitle('Personal Information'),
 
+        // Tappable avatar. Shows the newly picked photo first, then the
+        // saved one, then a placeholder icon.
         Center(
           child: GestureDetector(
             onTap: _pickImage,
@@ -338,6 +366,7 @@ class _ProfileFormState extends State<ProfileForm> {
                       ? const Icon(Icons.person, size: 60, color: AppColors.burntOrange)
                       : null,
                 ),
+                // Camera badge hinting that the photo can be changed.
                 Positioned(
                   bottom: 0,
                   right: 4,
@@ -368,6 +397,7 @@ class _ProfileFormState extends State<ProfileForm> {
           textInputAction: TextInputAction.next,
           decoration: _fieldDecoration('First Name'),
         ),
+        
         const SizedBox(height: 12),
 
         TextField(
@@ -375,8 +405,11 @@ class _ProfileFormState extends State<ProfileForm> {
           textInputAction: TextInputAction.next,
           decoration: _fieldDecoration('Last Name'),
         ),
+        
         const SizedBox(height: 12),
 
+        // Looks like a text field but opens the date picker instead of the
+        // keyboard. An empty string leaves the "Date of Birth" hint showing.
         InkWell(
           borderRadius: BorderRadius.circular(100),
           onTap: _pickDateOfBirth,
@@ -427,6 +460,7 @@ class _ProfileFormState extends State<ProfileForm> {
           onSelected: (value) => setState(() => _cookingSkillLevel = value),
         ),
 
+        // Explains the selected skill level. Hidden until one is chosen.
         if (ProfileOptions.skillHint(_cookingSkillLevel) != null)
           _hintBox(ProfileOptions.skillHint(_cookingSkillLevel)!),
 
@@ -447,11 +481,10 @@ class _ProfileFormState extends State<ProfileForm> {
         if (ProfileOptions.activityHint(_physicalActivityLevel) != null)
           _hintBox(ProfileOptions.activityHint(_physicalActivityLevel)!),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: 28),
 
-
-        const SizedBox(height: 8),
-
+        // Allergies and dislikes use the same picker. The selection lives
+        // in this form, and the picker reports changes through onChanged.
         Text('Food Allergies', style: theme.textTheme.labelLarge),
         const SizedBox(height: 8),
         AllergyPicker(
@@ -474,6 +507,7 @@ class _ProfileFormState extends State<ProfileForm> {
 
         const SizedBox(height: 28),
 
+        // Disabled while saving to prevent double submits.
         SizedBox(
           width: double.infinity,
           height: 52,

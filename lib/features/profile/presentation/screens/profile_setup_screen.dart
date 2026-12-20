@@ -9,6 +9,8 @@ import 'package:meal_recommendation_app/features/profile/data/models/profile_mod
 import 'package:meal_recommendation_app/features/profile/presentation/providers/profile_provider.dart';
 import 'package:meal_recommendation_app/features/profile/presentation/widgets/profile_form.dart';
 
+// First-time profile setup. Shown once after sign-up, before the user can
+// reach Home. It has no state of its own, so it is a ConsumerWidget.
 class ProfileSetupScreen extends ConsumerWidget {
   const ProfileSetupScreen({super.key});
 
@@ -17,6 +19,7 @@ class ProfileSetupScreen extends ConsumerWidget {
     WidgetRef ref,
     ProfileFormData data,
   ) async {
+    // Maps the form's data onto the request the API expects.
     final request = ProfileCreateRequest(
       firstName: data.firstName,
       lastName: data.lastName,
@@ -29,16 +32,21 @@ class ProfileSetupScreen extends ConsumerWidget {
       dislikedIngredients: data.dislikedIngredients,
     );
 
+    // The screen may have been closed while the request was running.
     final success = await ref.read(profileControllerProvider.notifier).createProfile(request);
 
     if (!context.mounted) return;
 
     if (success) {
+      // The photo is uploaded separately, and only after the profile
+      // has been created.
       if (data.profileImageFile != null) {
         final imageSuccess = await ref
             .read(profileControllerProvider.notifier)
             .uploadProfileImage(data.profileImageFile!);
 
+        // A failed photo upload doesn't undo the profile. The user is
+        // told, and can add the photo later from the profile screen.
         if (!imageSuccess && context.mounted) {
           context.showSnackBar(
             'Profile created, but the photo failed to upload. '
@@ -50,13 +58,20 @@ class ProfileSetupScreen extends ConsumerWidget {
 
       if (context.mounted) {
         context.showSnackBar('Profile created!');
+        // go() replaces the stack instead of pushing, so the back button
+        // can't return to the setup screen.
         context.go(AppRoutes.home);
       }
     }
+    // Failure of createProfile() itself is surfaced by the ref.listen
+    // error handler already in build().
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Shows an error snackbar whenever the profile state turns into an
+    // error. This covers a failed create, since _handleSubmit doesn't
+    // show its own message for that.
     ref.listen<AsyncValue<ProfileModel?>>(profileControllerProvider, (previous, next) {
       next.whenOrNull(
         error: (error, _) {
@@ -68,12 +83,14 @@ class ProfileSetupScreen extends ConsumerWidget {
       );
     });
 
+    // Passed to the form so it can disable submit while a request is running.
     final isLoading = ref.watch(profileControllerProvider).isLoading;
 
     return Scaffold(
       backgroundColor: Theme.of(context).brightness == Brightness.dark
           ? AppColors.darkBackground
           : AppColors.lightBackground,
+      // No AppBar and no back button: setup is required before using the app.
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
@@ -97,6 +114,8 @@ class ProfileSetupScreen extends ConsumerWidget {
                     ),
               ),
               const SizedBox(height: 24),
+              // The same form is used on the edit profile screen. Here it
+              // starts empty, since there is no initialProfile.
               ProfileForm(
                 submitLabel: 'Finish Setup',
                 isLoading: isLoading,

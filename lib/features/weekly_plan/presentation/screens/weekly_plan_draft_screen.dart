@@ -12,6 +12,10 @@ import 'package:meal_recommendation_app/features/weekly_plan/presentation/widget
 import 'package:meal_recommendation_app/features/weekly_plan/presentation/widgets/weekly_plan_summary_card.dart';
 import 'package:meal_recommendation_app/core/errors/error_message.dart';
 
+// Shows a suggested meal plan for the rest of the viewed week. The user can
+// swap meals, shuffle for a new draft, and accept it into their planner.
+// It keeps local state (selected day, accepting flag), so it is a
+// ConsumerStatefulWidget.
 class WeeklyPlanDraftScreen extends ConsumerStatefulWidget {
   // Monday of the week shown in the meal planner.
   final DateTime weekStart;
@@ -24,6 +28,7 @@ class WeeklyPlanDraftScreen extends ConsumerStatefulWidget {
 }
 
 class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
+  // Display order of the slots within a day, plus their labels and icons.
   static const _slotOrder = ['breakfast', 'lunch', 'dinner'];
   static const _slotLabels = {
     'breakfast': 'Breakfast',
@@ -36,15 +41,18 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
     'dinner': Icons.dinner_dining_outlined,
   };
 
+  // The date range to plan, worked out once in initState.
   late DateTime _firstDay;
   late int _days;
   late DateTime _selectedDay;
+  // True while accept is running, so the buttons can be disabled.
   bool _isAccepting = false;
 
   @override
   void initState() {
     super.initState();
 
+    // Dates are reduced to midnight so only the day is compared, not the time.
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final weekStart = DateTime(
@@ -57,14 +65,20 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
     // Plan from today onward within the viewed week (past slots are
     // skipped by the backend anyway).
     _firstDay = weekStart.isBefore(today) ? today : weekStart;
+    // Inclusive count of days left in the week. Zero or less means the
+    // whole week is in the past.
     _days = weekEnd.difference(_firstDay).inDays + 1;
     _selectedDay = _firstDay;
 
+    // Only generates if there is something left to plan. Runs after the
+    // first frame, because a provider shouldn't be changed while the widget
+    // tree is still being built.
     if (_days >= 1) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _generate());
     }
   }
 
+  // Also used by Shuffle and Retry, which just request a new draft.
   void _generate() {
     ref.read(weeklyPlanControllerProvider.notifier).generate(
           startDate: _firstDay,
@@ -75,25 +89,32 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
   bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
+  // Opens the alternatives sheet for one slot and applies the chosen meal.
   Future<void> _swap(WeeklyPlanDraftModel draft, PlannedSlotModel slot) async {
     final chosen = await showSwapMealSheet(
       context,
       alternatives: draft.alternatives,
       currentMealId: slot.meal.id,
     );
+
+    // The user closed the sheet without choosing.
     if (chosen == null) return;
 
+    // The controller swaps by position, so the slot's index is looked up.
     final index = draft.slots.indexOf(slot);
     if (index < 0) return;
 
     ref.read(weeklyPlanControllerProvider.notifier).swapSlot(index, chosen);
   }
 
+  // Saves the draft into the planner. Slots that already hold the user's
+  // own meals are skipped first, and the user is asked before replacing them.
   Future<void> _accept() async {
     setState(() => _isAccepting = true);
     final controller = ref.read(weeklyPlanControllerProvider.notifier);
 
     try {
+      // First attempt: fills empty slots only
       var result = await controller.accept();
       var anySaved = result.savedCount > 0;
 
@@ -107,14 +128,18 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
               'planner. Replace them with the suggested ones?',
         );
 
+        // Second attempt, only if the user agreed.
         if (replace == true) {
           result = await controller.accept(replaceExisting: true);
           anySaved = anySaved || result.savedCount > 0;
         }
       }
 
+      // The screen may have been closed while the requests were running.
       if (!mounted) return;
 
+      // The result tells the planner screen whether anything changed, so it
+      // knows whether to reload.
       if (anySaved) {
         Navigator.of(context).pop(true);
       } else {
@@ -122,6 +147,8 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
         Navigator.of(context).pop(false);
       }
     } catch (e) {
+      // accept() doesn't put errors in the controller state, so they are
+      // caught and shown here.
       if (mounted) context.showErrorSnackBar('$e');
     } finally {
       if (mounted) setState(() => _isAccepting = false);
@@ -132,6 +159,7 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(weeklyPlanControllerProvider);
     final draft = state.value;
+    // Disables the bottom buttons while generating or accepting.
     final isBusy = state.isLoading || _isAccepting;
 
     return Scaffold(
@@ -141,12 +169,15 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
+      // A week that is already over has nothing to plan, so a message is
+      // shown instead of the normal states.
       body: _days < 1
           ? const _Message(
               icon: Icons.event_busy_outlined,
               text: 'This week has already passed. Pick the current or a '
                   'future week to get a suggested plan.',
             )
+          // One branch per state of the provider: loading, failed, or loaded.
           : state.when(
               loading: () => const WeeklyPlanLoadingState(),
               error: (error, _) => _Message(
@@ -155,21 +186,25 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
                 onRetry: _generate,
               ),
               data: (draft) {
+                // null is the state before the first generate() finishes.
                 if (draft == null) return const WeeklyPlanLoadingState();
                 return _buildDraft(draft);
               },
             ),
+      // No buttons when there is nothing to plan.
       bottomNavigationBar:
           _days < 1 ? null : _buildBottomBar(isBusy: isBusy, hasDraft: draft != null),
     );
   }
 
+  // Shuffle on the left (smaller), Accept Plan on the right (twice as wide).
   Widget _buildBottomBar({required bool isBusy, required bool hasDraft}) {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
+            // Shuffle requests a whole new draft, replacing any swaps made.
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: isBusy ? null : _generate,
@@ -178,6 +213,8 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
                 ),
                 icon: const Icon(Icons.shuffle, size: 18),
+                // Kept on one line so a narrow screen shortens it with an
+                // ellipsis instead of wrapping.
                 label: const Text(
                   'Shuffle',
                   maxLines: 1,
@@ -187,6 +224,7 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
               ),
             ),
             const SizedBox(width: 12),
+            // Needs a draft to accept, and is disabled while busy.
             Expanded(
               flex: 2,
               child: FilledButton(
@@ -209,6 +247,7 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
     );
   }
 
+  // Summary card, day tabs, and the meals for the selected day.
   Widget _buildDraft(WeeklyPlanDraftModel draft) {
     final days = List.generate(
       _days,
@@ -221,6 +260,7 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
         DayTabStrip(
           days: days,
           selectedDay: _selectedDay,
+          // Lets the strip mark which days have suggested meals.
           daysWithEntries: draft.slotsByDay.keys.toSet(),
           onDaySelected: (day) => setState(() => _selectedDay = day),
         ),
@@ -230,7 +270,11 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
     );
   }
 
+  // The selected day's meals in breakfast, lunch, dinner order, each under
+  // its own heading.
   Widget _buildSlotsList(WeeklyPlanDraftModel draft) {
+    // Sorted by position in _slotOrder, since the draft's order isn't
+    // guaranteed to be by meal time.
     final slotsForDay = draft.slots
         .where((s) => _isSameDay(s.plannedDate, _selectedDay))
         .toList()
@@ -251,6 +295,8 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
         for (final slot in slotsForDay) ...[
+          // Slot heading. Falls back to a generic icon and the raw name if
+          // the slot isn't one of the three known ones.
           Padding(
             padding: const EdgeInsets.only(top: 16, bottom: 10),
             child: Row(
@@ -282,6 +328,8 @@ class _WeeklyPlanDraftScreenState extends ConsumerState<WeeklyPlanDraftScreen> {
   }
 }
 
+// Centered icon and text for states with nothing to list: errors and the
+// empty cases. The Retry button only appears when onRetry is given.
 class _Message extends StatelessWidget {
   final IconData icon;
   final String text;

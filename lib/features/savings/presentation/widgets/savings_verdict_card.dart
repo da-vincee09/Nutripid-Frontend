@@ -18,6 +18,8 @@ class SavingsVerdictCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    // The verdict decides the color, headline and caption. Each case assigns
+    // all three, and the compiler checks that none is left unset.
     final Color accent;
     final String title;
     final String caption;
@@ -37,6 +39,8 @@ class SavingsVerdictCard extends StatelessWidget {
         caption = 'over your budget this $periodLabel';
     }
 
+    // Fraction of the budget spent. A budget of zero or less would divide by
+    // zero, so it counts as 0 spent.
     final spent = summary.budgetTotal <= 0
         ? 0.0
         : summary.estimatedCostTotal / summary.budgetTotal;
@@ -52,6 +56,8 @@ class SavingsVerdictCard extends StatelessWidget {
               style: theme.textTheme.titleSmall?.copyWith(color: accent),
             ),
             const SizedBox(height: 12),
+            // Shown without a sign. The title and caption already say
+            // whether it is saved or over.
             Text(
               formatPeso(summary.totalSavings.abs()),
               style: theme.textTheme.displaySmall?.copyWith(color: accent),
@@ -59,6 +65,8 @@ class SavingsVerdictCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(caption, style: theme.textTheme.bodySmall),
             const SizedBox(height: 20),
+            // Progress bar is capped at full, so going over budget doesn't
+            // overflow it. The text below still shows the real percentage.
             ClipRRect(
               borderRadius: BorderRadius.circular(100),
               child: LinearProgressIndicator(
@@ -76,6 +84,7 @@ class SavingsVerdictCard extends StatelessWidget {
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 16),
+            // Three equal-width columns with the raw figures.
             Row(
               children: [
                 _Stat(
@@ -96,6 +105,9 @@ class SavingsVerdictCard extends StatelessWidget {
   }
 }
 
+// Small label-over-value pair used in the bottom row. Expanded makes each
+// one take an equal share of the width, and long text is cut off with an
+// ellipsis instead of wrapping.
 class _Stat extends StatelessWidget {
   final String label;
   final String value;

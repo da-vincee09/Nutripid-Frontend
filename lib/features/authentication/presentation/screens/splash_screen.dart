@@ -24,6 +24,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _resolveDestination());
   }
 
+  // Decides where the app starts: Login, Profile Setup or Home.
+  // Also used by the "Try again" button, so it clears any old error first.
   Future<void> _resolveDestination() async {
     setState(() => _error = null);
 
@@ -31,8 +33,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     // even on a fast/cached session check. Not required for correctness.
     await Future.delayed(const Duration(milliseconds: 600));
 
+    // Read from the locally stored session, so this check needs no network.
     final session = Supabase.instance.client.auth.currentSession;
 
+    // The screen may have been closed during the delay.
     if (!mounted) return;
 
     if (session == null) {
@@ -49,6 +53,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
     profileState.when(
       data: (profile) {
+        // No profile yet means the user never finished setup.
         if (profile == null) {
           context.go(AppRoutes.profileSetup);
         } else {
@@ -61,13 +66,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         setState(() => _error = 'This is taking longer than expected.');
       },
       error: (error, _) {
+        // Stay on the splash with a retry button instead of logging the
+        // user out, since the session itself is still valid.
         setState(() => _error = 'Couldn\'t connect. Check your internet '
             'connection and try again.');
       },
     );
   }
 
-    @override
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
@@ -122,6 +129,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                     alignment: Alignment.topCenter,
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 250),
+                      // Different keys so AnimatedSwitcher can tell the
+                      // spinner and the error apart and animate between them.
                       child: _error == null
                           ? const SizedBox(
                               key: ValueKey('loading'),
@@ -145,6 +154,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                                 ),
                                 const SizedBox(height: 16),
                                 FilledButton(
+                                  // Re-runs the whole check from the start.
                                   onPressed: _resolveDestination,
                                   style: FilledButton.styleFrom(
                                     backgroundColor: AppColors.orange,

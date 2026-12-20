@@ -8,6 +8,9 @@ import 'package:meal_recommendation_app/features/savings/presentation/widgets/sa
 import 'package:meal_recommendation_app/features/savings/presentation/widgets/savings_verdict_card.dart';
 import 'package:meal_recommendation_app/core/errors/error_message.dart';
 
+// Shows whether the user is on track to save money, based on their planned
+// meals, for either this week or this month. It is a ConsumerStatefulWidget
+// because it keeps the selected period as local state.
 class SavingsScreen extends ConsumerStatefulWidget {
   const SavingsScreen({super.key});
 
@@ -16,6 +19,7 @@ class SavingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SavingsScreenState extends ConsumerState<SavingsScreen> {
+  // The period lives here and is passed to the controller on each load.
   SavingsPeriod _period = SavingsPeriod.week;
 
   static const _months = [
@@ -26,21 +30,29 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
   @override
   void initState() {
     super.initState();
+    // Loads after the first frame, because a provider shouldn't be changed
+    // while the widget tree is still being built.
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  // Returns the future so RefreshIndicator can keep its spinner visible
+  // until the new data arrives.
   Future<void> _load() {
     return ref.read(savingsControllerProvider.notifier).load(_period);
   }
 
+  // Ignores a tap on the tab that is already selected, so it doesn't
+  // trigger a pointless reload.
   void _changePeriod(SavingsPeriod period) {
     if (period == _period) return;
     setState(() => _period = period);
     _load();
   }
 
+  // Used inside sentences, such as "Full week estimate".
   String get _periodLabel => _period == SavingsPeriod.week ? 'week' : 'month';
 
+  // Formats the date range as "Jan 5 to Jan 11".
   String _rangeLabel(DateTime a, DateTime b) =>
       '${_months[a.month - 1]} ${a.day} to ${_months[b.month - 1]} ${b.day}';
 
@@ -57,11 +69,13 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
       ),
       body: Column(
         children: [
+          // Stays on screen while the content below loads or changes.
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: _PeriodTabs(selected: _period, onChanged: _changePeriod),
           ),
           Expanded(
+            // One branch per state of the provider: loading, failed, or loaded.
             child: state.when(
               loading: () => const Center(
                 child: CircularProgressIndicator(color: AppColors.burntOrange),
@@ -72,6 +86,8 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                 onRetry: _load,
               ),
               data: (summary) {
+                // null means nothing has been loaded yet (the state before
+                // the first load), so the spinner is shown.
                 if (summary == null) {
                   return const Center(
                     child: CircularProgressIndicator(
@@ -79,6 +95,8 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                     ),
                   );
                 }
+                // Nothing to compare without planned meals, so the user is
+                // pointed to the planner instead.
                 if (!summary.hasPlannedMeals) {
                   return const _Message(
                     icon: Icons.event_note_outlined,
@@ -87,6 +105,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                         'save.',
                   );
                 }
+                // Pull down to reload the current period.
                 return RefreshIndicator(
                   color: AppColors.burntOrange,
                   onRefresh: _load,
@@ -106,6 +125,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
     final bottomInset = MediaQuery.of(context).viewPadding.bottom;
 
     return ListView(
+      // Lets pull-to-refresh work even when the content is too short to scroll.
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + bottomInset),
       children: [
@@ -114,7 +134,10 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
+        // The main answer: whether the user is saving or overspending so far.
         SavingsVerdictCard(summary: summary, periodLabel: _periodLabel),
+        // The projection can be missing from the response, so its card only
+        // appears when there is one.
         if (summary.projection != null) ...[
           const SizedBox(height: 12),
           _ProjectionCard(
@@ -127,6 +150,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
         const SizedBox(height: 12),
         SavingsDailyList(days: summary.daily),
         const SizedBox(height: 16),
+        // The figures are estimates, so the user is told they may differ.
         Text(
           'Based on your planned meals and the estimated cost of each '
           'meal. Actual prices may differ.',
@@ -137,7 +161,8 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
   }
 }
 
-// Two text tabs with an underline indicator.
+// Two text tabs with an underline indicator. It keeps no state, so the
+// screen passes in the selected period and gets changes through onChanged.
 class _PeriodTabs extends StatelessWidget {
   final SavingsPeriod selected;
   final ValueChanged<SavingsPeriod> onChanged;
@@ -146,6 +171,8 @@ class _PeriodTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The divider is drawn behind the tabs along the bottom edge, so the
+    // selected tab's orange underline sits on top of it.
     return Stack(
       children: [
         const Positioned(
@@ -164,6 +191,8 @@ class _PeriodTabs extends StatelessWidget {
     );
   }
 
+  // One tab. A transparent underline is used for the unselected tab so
+  // both tabs keep the same height.
   Widget _tab(BuildContext context, String label, SavingsPeriod value) {
     final theme = Theme.of(context);
     final isSelected = selected == value;
@@ -196,6 +225,8 @@ class _PeriodTabs extends StatelessWidget {
   }
 }
 
+// Estimate for the whole period if the user plans every remaining meal the
+// same way. Shown as "saved" in green or "over" in orange.
 class _ProjectionCard extends StatelessWidget {
   final SavingsProjectionModel projection;
   final String periodLabel;
@@ -208,16 +239,20 @@ class _ProjectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Zero counts as saved. A negative value means the plan goes over budget.
     final positive = projection.projectedSavings >= 0;
     final accent = positive ? AppColors.green : AppColors.burntOrange;
 
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
+        // IntrinsicHeight lets the colored bar stretch to the full height
+        // of the text next to it.
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Thin accent bar on the left edge.
               Container(
                 width: 3,
                 decoration: BoxDecoration(
@@ -236,6 +271,8 @@ class _ProjectionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
+                      // The sign is dropped for the "over" case, since the
+                      // word already says it is a negative amount.
                       positive
                           ? '${formatPeso(projection.projectedSavings)} saved'
                           : '${formatPeso(-projection.projectedSavings)} over',
@@ -260,6 +297,8 @@ class _ProjectionCard extends StatelessWidget {
   }
 }
 
+// Centered icon and text for states with nothing to list: errors and the
+// empty case. The Retry button only appears when onRetry is given.
 class _Message extends StatelessWidget {
   final IconData icon;
   final String text;

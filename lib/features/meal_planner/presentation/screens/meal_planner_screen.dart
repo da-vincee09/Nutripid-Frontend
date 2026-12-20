@@ -9,7 +9,6 @@ import 'package:meal_recommendation_app/features/meal_planner/presentation/widge
 import 'package:meal_recommendation_app/features/meal_planner/presentation/widgets/meal_plan_entry_card.dart';
 import 'package:meal_recommendation_app/core/errors/error_message.dart';
 
-
 class MealPlannerScreen extends ConsumerStatefulWidget {
   const MealPlannerScreen({super.key});
 
@@ -18,9 +17,11 @@ class MealPlannerScreen extends ConsumerStatefulWidget {
 }
 
 class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
+  // Monday of the week being viewed, and the day tab currently selected.
   late DateTime _weekStart;
   late DateTime _selectedDay;
 
+  // Display order of the sections. Any other slot name goes after these.
   static const _slotOrder = ['breakfast', 'lunch', 'dinner'];
   static const _slotLabels = {
     'breakfast': 'Breakfast',
@@ -31,12 +32,16 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
   @override
   void initState() {
     super.initState();
+    // Start on today's week with today selected.
     final today = DateTime.now();
     _weekStart = _mondayOf(today);
     _selectedDay = DateTime(today.year, today.month, today.day);
+    // Post-frame so the provider is not modified while the widget tree is
+    // still building.
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadWeek());
   }
 
+  // Strips the time, then steps back to Monday (weekday: Monday = 1).
   DateTime _mondayOf(DateTime date) {
     final d = DateTime(date.year, date.month, date.day);
     return d.subtract(Duration(days: d.weekday - 1));
@@ -45,6 +50,7 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
   List<DateTime> get _weekDays =>
       List.generate(7, (i) => _weekStart.add(Duration(days: i)));
 
+  // Fetches the plan for the visible Monday–Sunday range.
   void _loadWeek() {
     ref.read(mealPlanControllerProvider.notifier).loadWeek(
           startDate: _weekStart,
@@ -53,6 +59,8 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
   }
 
   void _goToPreviousWeek() {
+    // Move to the first day of the new week so the selected day is always
+    // inside the visible week.
     setState(() {
       _weekStart = _weekStart.subtract(const Duration(days: 7));
       _selectedDay = _weekStart;
@@ -79,12 +87,16 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
     return '${months[date.month - 1]} ${date.year}';
   }
 
-   Future<void> _openAddEntry() async {
+  // Opens the add screen with the selected day prefilled. The screen
+  // returns true when something was saved.
+  Future<void> _openAddEntry() async {
     final result = await context.push<bool>(
       '/meal-planner/add',
       extra: {'date': _selectedDay},
     );
+    // The screen may have been closed while the add screen was open.
     if (result == true && mounted) {
+      // bottomMargin keeps the snackbar above the floating + button.
       context.showSuccessSnackBar('Added to plan', bottomMargin: 88);
     }
   }
@@ -95,11 +107,13 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
       extra: {'weekStart': _weekStart},
     );
     if (result == true && mounted) {
+      // A whole week of entries was added at once, so reload the week.
       _loadWeek();
       context.showSuccessSnackBar('Weekly plan added', bottomMargin: 88);
     }
   }
 
+  // Same screen as add, but given an existing entry it opens in edit mode.
   Future<void> _openEditEntry(MealPlanEntryModel entry) async {
     final result = await context.push<bool>(
       '/meal-planner/add',
@@ -123,12 +137,13 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
       await ref.read(mealPlanControllerProvider.notifier).removeEntry(entry.id);
       if (mounted) context.showSuccessSnackBar('Removed from plan', bottomMargin: 88);
     } catch (e) {
-      if (mounted) context.showErrorSnackBar('Failed to remove: $e', bottomMargin: 88);
+      if (mounted) context.showErrorSnackBar(friendlyErrorMessage(e), bottomMargin: 88);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    // watch (not read) so the screen rebuilds when the plan changes.
     final state = ref.watch(mealPlanControllerProvider);
 
     return Scaffold(
@@ -151,6 +166,8 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
           IconButton(
             icon: const Icon(Icons.shopping_cart_outlined),
             tooltip: 'Grocery List',
+            // Pass the viewed week so the grocery list matches what is
+            // on screen instead of defaulting to the current week.
             onPressed: () => context.push(
               '/grocery-list',
               extra: {
@@ -163,6 +180,7 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
       ),
       body: Column(
         children: [
+          // Week navigation: previous / month label / next.
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Row(
@@ -185,6 +203,8 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
               ],
             ),
           ),
+          // Day tabs. On error the strip is hidden, because the error
+          // message below already explains what went wrong.
           state.when(
             loading: () => const SizedBox(
               height: 72,
@@ -193,6 +213,7 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
             // ignore: unnecessary_underscores
             error: (_, __) => const SizedBox.shrink(),
             data: (plan) {
+              // Days with planned meals get a marker on their tab.
               final daysWithEntries = plan == null
                   ? <DateTime>{}
                   : plan.entriesByDay.keys.toSet();
@@ -218,6 +239,8 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
                   return const _EmptyState();
                 }
 
+                // The controller holds the whole week, so filter down to the
+                // selected day here.
                 final entriesForDay = plan.entries
                     .where((e) => _isSameDay(e.plannedDate, _selectedDay))
                     .toList();
@@ -229,6 +252,8 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
                 return RefreshIndicator(
                   onRefresh: () async => _loadWeek(),
                   child: ListView(
+                    // Extra bottom padding so the last card isn't hidden
+                    // behind the floating + button.
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
                     children: _buildSlotSections(entriesForDay),
                   ),
@@ -245,13 +270,16 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
     );
   }
 
+  // Groups the day's entries under Breakfast / Lunch / Dinner headings.
   List<Widget> _buildSlotSections(List<MealPlanEntryModel> entriesForDay) {
     final bySlot = <String, List<MealPlanEntryModel>>{};
     for (final entry in entriesForDay) {
+      // Entries without a slot go into an "Other" group.
       final slotKey = entry.mealSlot?.toLowerCase() ?? 'other';
       bySlot.putIfAbsent(slotKey, () => []).add(entry);
     }
 
+    // Known slots in meal order first, then any unknown slot names.
     final orderedKeys = [
       ..._slotOrder.where(bySlot.containsKey),
       ...bySlot.keys.where((k) => !_slotOrder.contains(k)),
@@ -288,6 +316,7 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
       s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
 }
 
+// Shown when the selected day has no planned meals.
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
@@ -320,6 +349,7 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
+// Shown when loading the week fails, with a retry button.
 class _ErrorState extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;

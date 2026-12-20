@@ -1,5 +1,4 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +10,7 @@ import 'package:meal_recommendation_app/features/recipe_suggestions/domain/entit
 import 'package:meal_recommendation_app/features/recipe_suggestions/presentation/providers/recipe_suggestions_provider.dart';
 
 const _units = ['g', 'kg', 'ml', 'l', 'pcs', 'tbsp', 'tsp', 'cup', 'cloves'];
+// Caps on how many rows the user can add.
 const _maxIngredients = 20;
 const _maxSteps = 15;
 
@@ -23,8 +23,10 @@ const _fieldRadius = 12.0;
 final _nameAllowed = RegExp(r"[\p{L}\p{N} \-\(\)'.,]", unicode: true);
 final _noNewlines = RegExp(r'[\r\n]');
 
-// One editable ingredient row.
+// One editable ingredient row. It owns its controllers, so they must be
+// disposed when the row is removed or the screen closes.
 class _IngredientRow {
+  // A stable key keeps each row's state attached to it when rows are removed.
   final Key key = UniqueKey();
   final name = TextEditingController();
   final qty = TextEditingController();
@@ -44,6 +46,8 @@ class _StepRow {
   void dispose() => text.dispose();
 }
 
+// Form for sending a new recipe suggestion. The ingredients and steps are
+// entered as separate rows, then combined into plain text on submit.
 class SuggestRecipeScreen extends ConsumerStatefulWidget {
   const SuggestRecipeScreen({super.key});
 
@@ -57,10 +61,12 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
   final _description = TextEditingController();
   final _credit = TextEditingController();
 
+  // Start with one empty row each so the form never looks blank.
   final List<_IngredientRow> _ingredients = [_IngredientRow()];
   final List<_StepRow> _steps = [_StepRow()];
 
   XFile? _photo;
+  // Whether the user wants their name shown if the recipe is added.
   bool _showName = true;
   bool _submitting = false;
 
@@ -79,6 +85,7 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
   }
 
   Future<void> _pickPhoto() async {
+    // Resized and compressed before upload to keep the file small.
     final file = await ImagePicker().pickImage(
       source: ImageSource.gallery,
       maxWidth: 1280,
@@ -125,15 +132,19 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
+    // Runs every field's validator. Stops here if any of them fail.
     if (!_formKey.currentState!.validate()) {
       context.showSnackBar('Please fix the highlighted fields.', isError: true);
       return;
     }
 
     // Always the same format: "<qty> <unit> <name>", one per line.
+    // The parse and unit are safe because the validators already passed.
     final ingredientsText = _ingredients
         .map((i) => '${_formatQty(double.parse(i.qty.text))} ${i.unit} ${_clean(i.name.text)}')
         .join('\n');
+    
+    // Numbered lines: "1. ...", "2. ...".
     final stepsText = [
       for (var i = 0; i < _steps.length; i++) '${i + 1}. ${_clean(_steps[i].text.text)}',
     ].join('\n');
@@ -142,18 +153,22 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
 
     try {
       final repo = ref.read(recipeSuggestionsRepositoryProvider);
+      // The photo is uploaded first, since the suggestion needs its URL.
       final imageUrl = _photo == null ? null : await repo.uploadImage(_photo!.path);
       final description = _clean(_description.text);
 
       await repo.submit(
         name: _clean(_name.text),
+        // The optional description is sent as null when left empty.
         description: description.isEmpty ? null : description,
         ingredientsText: ingredientsText,
         stepsText: stepsText,
         imageUrl: imageUrl,
+        // null means the user chose not to be credited.
         contributorName: _showName ? _clean(_credit.text) : null,
       );
 
+      // Makes the My Suggestions list reload so the new entry shows up.
       ref.invalidate(mySuggestionsProvider);
       if (!mounted) return;
       context.showSnackBar('Sent for review. Thank you!');
@@ -163,14 +178,17 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
         context.showSnackBar('Daily limit reached. Try again tomorrow.', isError: true);
       }
     } catch (_) {
+      // Any other failure gets one generic message.
       if (mounted) {
         context.showSnackBar('Could not send. Please try again.', isError: true);
       }
     } finally {
+      // Re-enables the button whether the request worked or not.
       if (mounted) setState(() => _submitting = false);
     }
   }
 
+  // Shared validator: fails if the cleaned text is shorter than min.
   String? _minLength(String? v, int min, [String message = 'Please fill this in']) =>
       _clean(v ?? '').length < min ? message : null;
 
@@ -192,6 +210,7 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
           ),
           child: SizedBox(
             width: double.infinity,
+            // Disabled while sending to prevent double submits.
             child: FilledButton(
               onPressed: _submitting ? null : _submit,
               child: _submitting
@@ -209,6 +228,7 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          // Dragging the list closes the keyboard.
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
             Text(
@@ -222,6 +242,7 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
               controller: _name,
               maxLength: 100,
               textCapitalization: TextCapitalization.words,
+              // Blocks characters outside the allowed set as the user types.
               inputFormatters: [FilteringTextInputFormatter.allow(_nameAllowed)],
               decoration: _decoration('Dish name'),
               validator: (v) => _minLength(v, 2, 'Enter the dish name'),
@@ -234,6 +255,7 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
               maxLength: 300,
               maxLines: 3,
               minLines: 2,
+              // Single paragraph only, so the stored text stays on one line.
               inputFormatters: [FilteringTextInputFormatter.deny(_noNewlines)],
               decoration: _decoration('Description (optional)', showCounter: true),
             ),
@@ -244,6 +266,7 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
             const SizedBox(height: 12),
             for (var index = 0; index < _ingredients.length; index++)
               _ingredientCard(index),
+            // The add button disappears once the limit is reached.
             if (_ingredients.length < _maxIngredients)
               Align(
                 alignment: Alignment.centerLeft,
@@ -270,7 +293,7 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
               ),
             const SizedBox(height: _sectionGap),
 
-            // Photo
+            // Photo (optional): preview, then a change button and a remove button.
             Text('Photo (optional)', style: theme.textTheme.titleMedium),
             const SizedBox(height: 12),
             if (_photo != null)
@@ -300,7 +323,8 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
             ),
             const SizedBox(height: _sectionGap),
 
-            // Credit
+            // Credit: the name field only appears, and is only validated,
+            // while the switch is on.
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Credit me'),
@@ -326,6 +350,7 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
     );
   }
 
+  // One ingredient: name on top, quantity and unit below.
   Widget _ingredientCard(int index) {
     final row = _ingredients[index];
 
@@ -349,6 +374,8 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
                     validator: (v) => _minLength(v, 2, 'Enter the ingredient'),
                   ),
                 ),
+                // The last remaining row can't be deleted. Removing a row
+                // also disposes its controllers.
                 IconButton(
                   tooltip: 'Remove ingredient',
                   onPressed: _ingredients.length == 1
@@ -369,11 +396,13 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
                     child: TextFormField(
                       controller: row.qty,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      // Digits and a dot only, at most 7 characters.
                       inputFormatters: [
                         FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                         LengthLimitingTextInputFormatter(7),
                       ],
                       decoration: _decoration('Quantity'),
+                      // Catches empty input, "0", and text like "1.2.3".
                       validator: (v) {
                         final n = double.tryParse(v ?? '');
                         if (n == null || n <= 0) return 'Enter a number';
@@ -405,6 +434,7 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
     );
   }
 
+  // One step: number badge, text box, and a delete button.
   Widget _stepRow(int index) {
     final row = _steps[index];
 
@@ -414,6 +444,8 @@ class _SuggestRecipeScreenState extends ConsumerState<SuggestRecipeScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // The number is the row's position, so it updates when a row
+          // above is removed.
           Padding(
             padding: const EdgeInsets.only(top: 16, right: 12),
             child: CircleAvatar(radius: 12, child: Text('${index + 1}', style: const TextStyle(fontSize: 12))),

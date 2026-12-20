@@ -6,6 +6,8 @@ import 'package:meal_recommendation_app/features/recommendations/presentation/pr
 import 'package:meal_recommendation_app/features/recommendations/presentation/widgets/recommendation_card.dart';
 import 'package:meal_recommendation_app/core/errors/error_message.dart';
 
+// Shows the meals recommended for the user, with a toggle to sort them by
+// best match or lowest cost.
 class RecommendationsScreen extends ConsumerStatefulWidget {
   const RecommendationsScreen({super.key});
 
@@ -18,6 +20,8 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
   @override
   void initState() {
     super.initState();
+    // Loads after the first frame, because a provider shouldn't be changed
+    // while the widget tree is still being built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(recommendationControllerProvider.notifier).loadRecommendations();
     });
@@ -35,8 +39,10 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
+      // A Stack so the sort toggle can float over the list.
       body: Stack(
         children: [
+          // One branch per state of the provider: loading, failed, or loaded.
           state.when(
             loading: () => const _LoadingState(),
             error: (error, _) => _ErrorState(
@@ -50,12 +56,16 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
                 return const _EmptyState();
               }
 
+              // Pull down to reload. Returning the future keeps the spinner
+              // visible until the new data arrives.
               return RefreshIndicator(
                 color: AppColors.burntOrange,
                 onRefresh: () => ref
                     .read(recommendationControllerProvider.notifier)
                     .loadRecommendations(),
                 child: ListView.separated(
+                  // The large bottom padding keeps the last card from being
+                  // hidden behind the floating sort toggle.
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                   itemCount: recommendations.length,
                   separatorBuilder: (context, index) => const SizedBox(height: 10),
@@ -63,6 +73,7 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
                     final recommendation = recommendations[index];
                     return RecommendationCard(
                       recommendation: recommendation,
+                      // Opens the details screen for this meal.
                       onTap: () =>
                           context.push('/meals/${recommendation.meal.id}'),
                     );
@@ -73,6 +84,7 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
           ),
 
           // Floating sort toggle, pinned to the bottom regardless of scroll.
+          // Hidden while loading, since there is nothing to sort yet.
           if (!state.isLoading)
             Positioned(
               left: 0,
@@ -93,6 +105,8 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
   }
 }
 
+// Pill-shaped switch between the two sort options. It keeps no state, so the
+// screen passes in the current value and gets changes through onChanged.
 class _FloatingSortToggle extends StatelessWidget {
   final String sortBy;
   final ValueChanged<String> onChanged;
@@ -122,6 +136,7 @@ class _FloatingSortToggle extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // The values are the sort keys the controller expects.
           _pillOption(
             label: 'Best Match',
             value: 'score',
@@ -137,6 +152,8 @@ class _FloatingSortToggle extends StatelessWidget {
     );
   }
 
+  // One half of the toggle. The selected one is filled, the other is
+  // transparent, and the change animates.
   Widget _pillOption({
     required String label,
     required String value,
@@ -164,6 +181,9 @@ class _FloatingSortToggle extends StatelessWidget {
   }
 }
 
+// Loading placeholder: skeleton cards with a shimmer, plus a pill at the
+// bottom with a "LOADING..." label. It needs its own state to hold the
+// animation controller.
 class _LoadingState extends StatefulWidget {
   const _LoadingState();
 
@@ -189,14 +209,17 @@ class _LoadingStateState extends State<_LoadingState>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    // Rebuilds on every animation tick. t goes from 0 to 1 and then repeats.
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
         final t = _controller.value;
+        // Splits each cycle into four steps, showing 0 to 3 dots.
         final dotCount = (t * 4).floor().clamp(0, 3);
 
         return Stack(
           children: [
+            // Fake list that can't be scrolled or tapped.
             IgnorePointer(
               child: ListView.separated(
                 physics: const NeverScrollableScrollPhysics(),
@@ -206,6 +229,7 @@ class _LoadingStateState extends State<_LoadingState>
                 itemBuilder: (context, index) => _SkeletonCard(t: t),
               ),
             ),
+            // Takes the same spot as the sort toggle once loading finishes.
             Positioned(
               left: 0,
               right: 0,
@@ -268,6 +292,8 @@ class _LoadingStateState extends State<_LoadingState>
   }
 }
 
+// Placeholder shaped like RecommendationCard: image, title, two text lines
+// and two tags. t is the shared animation value, passed down to each bone
 class _SkeletonCard extends StatelessWidget {
   final double t;
 
@@ -291,6 +317,7 @@ class _SkeletonCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // The different widths make the lines look like real text.
                 FractionallySizedBox(
                   widthFactor: 0.7,
                   child: _Bone(t: t, height: 16),
@@ -322,6 +349,7 @@ class _SkeletonCard extends StatelessWidget {
   }
 }
 
+// One grey placeholder block with a highlight that sweeps across it.
 class _Bone extends StatelessWidget {
   final double t;
   final double? width;
@@ -338,6 +366,8 @@ class _Bone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    // The light mode highlight is darker than the base, and the dark mode
+    // one is lighter, so the sweep is visible in both themes.
     final base = isDark
         ? Colors.white.withValues(alpha: 0.07)
         : Colors.black.withValues(alpha: 0.07);
@@ -350,6 +380,8 @@ class _Bone extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
+        // A narrow highlight band in the middle of the gradient, moved
+        // sideways as t changes.
         gradient: LinearGradient(
           colors: [base, highlight, base],
           stops: const [0.35, 0.5, 0.65],
@@ -360,6 +392,8 @@ class _Bone extends StatelessWidget {
   }
 }
 
+// Shifts a gradient sideways by a fraction of the widget's width. This is
+// what moves the shimmer highlight across each bone.
 class _SlideGradient extends GradientTransform {
   final double slidePercent;
 
@@ -371,6 +405,7 @@ class _SlideGradient extends GradientTransform {
   }
 }
 
+// Shown when the request worked but returned no meals.
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
 
@@ -403,6 +438,8 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
+// Shown when loading fails. Takes the message and the retry action from the
+// screen, so it has no logic of its own.
 class _ErrorState extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;

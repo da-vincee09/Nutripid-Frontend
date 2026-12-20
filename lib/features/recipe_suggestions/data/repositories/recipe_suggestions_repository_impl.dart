@@ -2,6 +2,8 @@ import 'package:meal_recommendation_app/features/recipe_suggestions/data/datasou
 import 'package:meal_recommendation_app/features/recipe_suggestions/domain/entities/recipe_suggestion.dart';
 import 'package:meal_recommendation_app/features/recipe_suggestions/domain/repositories/recipe_suggestions_repository.dart';
 
+// Implements the repository contract from the domain layer by delegating to
+// the remote datasource. There is no caching or extra logic here yet.
 class RecipeSuggestionsRepositoryImpl implements RecipeSuggestionsRepository {
   final RecipeSuggestionsRemoteDatasource datasource;
 
@@ -19,6 +21,9 @@ class RecipeSuggestionsRepositoryImpl implements RecipeSuggestionsRepository {
     String? imageUrl,
     String? contributorName,
   }) {
+    // The repository takes named parameters, while the API expects a JSON
+    // body with snake_case keys, so the mapping happens here.
+    // Optional fields are sent as null when not provided.
     return datasource.submit({
       'name': name,
       'description': description,
